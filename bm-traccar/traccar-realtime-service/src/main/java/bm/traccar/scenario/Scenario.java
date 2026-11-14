@@ -43,7 +43,7 @@ import org.slf4j.LoggerFactory;
  */
 public abstract class Scenario {
   protected final Logger logger = LoggerFactory.getLogger(getClass());
-  protected RealTimeContext context;
+  protected RealTimeContext realtimeContext;
 
   /**
    * Set the scenario context. This is called by the ScenarioRunner before executing the scenario.
@@ -51,7 +51,7 @@ public abstract class Scenario {
    * @param context the RealTimeContext providing access to RealTime components
    */
   public void setContext(RealTimeContext context) {
-    this.context = context;
+    this.realtimeContext = context;
   }
 
   /**

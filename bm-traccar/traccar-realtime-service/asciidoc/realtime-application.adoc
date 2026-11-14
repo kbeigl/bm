@@ -2,7 +2,7 @@
 :toclevels: 3
 :doctype: book
 
-== Creating a Realtime Application
+== Realtime Applications
 
 At this point we have established the Realtime Service and formed the idea of a Realtime Scenario. +
 Next we will go through the steps how to create a Realtime Application. +
@@ -129,7 +129,7 @@ we can inspect the results in the Traccar Web Interface.
 ====
 If you create devices and trackers with the Realtime Service, + 
 they are created in the Traccar Server, +
-but are not yet visible on the traccar-realtime-client side! +
+but are not yet visible on the traccar-realtime-controller side! +
 Only after the tracker has sent a position update, +
 the device and tracker will be visible in the Realtime Client +
 to become actors of the scenario. 

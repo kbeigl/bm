@@ -1,0 +1,105 @@
+
+== Authentication in the Scotland Yard Scenario
+
+The integration test `ScotlandYardIT.fullCycleWithDefaults()` executes the complete
+scenario life cycle `init > run > shutdown` with an `ADMIN` host.
+Along the way the authentication changes several times and on different levels:
+
+Bearer token (`ApiKey`)::
+  The virtual admin `traccar.web.serviceAccountToken` is only used
+  outside of the Spring context to create and delete the test admin.
+
+REST BasicAuth (`Api.setBasicAuth`)::
+  Credentials of the current API user for all REST calls.
+  Switched temporarily with `Api.runAs(user, action)` and restored afterwards.
+
+WebSocket session (`JSESSIONID`)::
+  `WebSocketRoute.loginAndConnect` posts the credentials to `/api/session`
+  and connects the Camel `vertx-websocket` route with the session cookie.
+  `RealTimeController.switchAndInitialize` replaces the complete realtime
+  session (REST BasicAuth, state and WebSocket) with another user.
+
+[mermaid, target="sy-authentication", title="Authentication flow of fullCycleWithDefaults()", theme="base", themeVariables='{"primaryColor":"#bcd6f6"}']
+....
+sequenceDiagram
+    autonumber
+    participant IT as ScotlandYardIT<br>(BaseScenarioTest)
+    participant INI as BaseRealTimeAppTest<br>.Initializer
+    participant RUN as RealTimeRunner
+    participant SY as ScotlandYard<br>Scenario
+    participant GS as GameSetup
+    participant API as Api / ApiService<br>(BasicAuth | Bearer)
+    participant CTR as RealTimeController
+    participant WSR as WebSocketRoute
+    participant TRC as Traccar GTS
+
+    rect rgb(240, 240, 240)
+    note over INI, TRC: before Spring context - virtual admin (bearer token)
+    INI->>API: ApiClient.setBearerToken(serviceAccountToken)
+    INI->>TRC: DELETE /users/{id} (stale test admin)
+    INI->>TRC: POST /users (create test admin)
+    TRC-->>INI: admin
+    end
+
+    rect rgb(230, 240, 255)
+    note over RUN, TRC: Spring startup - login realtime account (admin)
+    RUN->>API: setBasicAuth(admin)
+    RUN->>TRC: GET /session (getSessionUser)
+    TRC-->>RUN: admin (password kept locally)
+    RUN->>CTR: loginAndInitialize(admin)
+    CTR->>API: setBasicAuth(admin)
+    CTR->>TRC: GET /users, GET /devices (initial entities)
+    CTR->>WSR: loginAndConnect(admin)
+    WSR->>TRC: POST /api/session (email, password)
+    TRC-->>WSR: Set-Cookie: JSESSIONID
+    WSR->>TRC: connect ws /api/socket (JSESSIONID)
+    CTR-->>RUN: controllerUser = admin
+    RUN->>SY: context.setRealtimeUser(admin)
+    end
+
+    rect rgb(230, 255, 230)
+    note over IT, TRC: initScenario() - host role ADMIN
+    IT->>SY: executeScenario(game)
+    SY->>API: getTraccarRole(realtimeUser)
+    API-->>SY: ADMIN
+    SY->>GS: initGameAsAdmin()
+    GS->>TRC: POST /users (sy-game-manager) as admin
+    GS->>API: runAs(gameManager)
+    API->>API: setBasicAuth(gameManager)
+    GS->>TRC: POST /users (misterX, detectives)<br>POST /devices + /permissions (pawns)
+    API->>API: restore setBasicAuth(admin)
+    SY->>CTR: switchAndInitialize(gameManager)
+    CTR->>WSR: shutdown() - stop ws route, clear state
+    CTR->>API: setBasicAuth(gameManager)
+    CTR->>TRC: GET /users, GET /devices
+    CTR->>WSR: loginAndConnect(gameManager)
+    WSR->>TRC: POST /api/session - new JSESSIONID - connect ws
+    CTR-->>SY: controllerUser = gameManager
+    end
+
+    note over SY, TRC: runScenario() - no authentication change,<br>game runs in the manager's realtime session
+
+    rect rgb(255, 240, 230)
+    note over SY, TRC: shutdownScenario() - restore host session, cleanup
+    SY->>CTR: getControllerUser() != host?
+    SY->>CTR: switchAndInitialize(admin)
+    CTR->>WSR: shutdown() - stop ws route, clear state
+    CTR->>API: setBasicAuth(admin)
+    CTR->>WSR: loginAndConnect(admin) - new JSESSIONID
+    SY->>GS: cleanup() as admin
+    GS->>TRC: DELETE /devices (pawns), unregister trackers
+    GS->>TRC: DELETE /users (detectives, misterX, sy-game-manager)
+    end
+
+    rect rgb(240, 240, 240)
+    note over IT, TRC: @AfterAll teardown - virtual admin again
+    IT->>CTR: shutdown()
+    IT->>API: setBearerToken(serviceAccountToken)
+    IT->>TRC: DELETE /users/{id} (test admin)
+    end
+....
+
+The host session *must* be restored before `GameSetup.cleanup()`:
+the game manager cannot delete itself, and a stale session of a deleted user
+would break every scenario that is started afterwards in the same context
+(see `ScotlandYard.restoreHostSession()`).

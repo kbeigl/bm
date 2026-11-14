@@ -7,7 +7,7 @@ After we have created a `GameBoard` class implying _binding Rules for all Scotla
 we bring in the `traccar-realtime-service` to implement a Scotland Yard Scenario, + 
 by extending the `Scenario` class and implementing the `initScenario()` method. +
 We can set up the game and register Users as players with Devices as pawns in the Traccar GTS +
-before we start the game with a `startScenario()` call. 
+before we start the game with a `runScenario()` call. 
 
 
 == requirements
@@ -21,7 +21,7 @@ before we start the game with a `startScenario()` call.
     create Users and permit them to create Devices*.
   
 - For a *Scotland Yard Game* we need these Traccar Entities:
-  * a _Game Manager User_ without a Device (maybe later)
+  * a _Game Manager User_ without a Device (maybe for heartbeat)
   * a minimum of _three Devices_  
   	* one User for Mister X with a Device (1:1)
   	* and one User for each detective Device (1:1)
@@ -46,7 +46,7 @@ as _single dependency_,
 
 which transitively brings all required components:
 
-* `traccar-realtime-client` - live updates via WebSocket, `RealTimeController`
+* `traccar-realtime-controller` - live updates via WebSocket, `RealTimeController`
 * `traccar-api-client` - control the server via REST API
 * `gps-osmand-tracker` and `gps-osmand-player` - simulated Tracking Devices
 
@@ -58,8 +58,8 @@ which transitively brings all required components:
 
 === testing the scenario
 
-The `traccar-realtime-service` module also provides 
-a _test-jar_ with the base classes for integration tests of a scenario:
+The `traccar-realtime-service` module also provides a `test-jar` +
+with the base classes for integration tests of a scenario:
 
 [source,xml]
 ----
@@ -71,6 +71,41 @@ a _test-jar_ with the base classes for integration tests of a scenario:
         <scope>test</scope>
     </dependency>
 ----
+
+
+== Main Class
+
+As described in the _Domain language_ section
+// xref [Domain language]
+we want to clearly separate the _Game Model_ and _-Rules_ from the _Realtime_ layers. 
+Therefore we had decided to implement the _Game Logic_ in plain Java classes and interfaces, 
+while the real-time service is implemented with the Spring Boot and Camel frameworks.
+
+This separation of concerns takes place in the `Main` class of the application. +
+There you can see the two layers:
+
+[source,java]
+----
+public final class Main {
+  private Main() {}
+  public static void main(String[] args) {
+  
+    // bootstrapping of the traccar-realtime-service
+    SpringApplication app = new SpringApplication(RealTimeApp.class);
+    
+    // plain Java implementation of the Scotland Yard game logic
+    ScotlandYard scenario = new ScotlandYard(settings(env));
+----
+
+The life cycle of the game is launched with the `ScenarioRunner` 
+
+[source,java]
+----
+    runner.execute(scenario, context);
+----
+
+Now we can focus on the `ScotlandYard` class to implement the game logic in plain Java, +
+while the `real-time service` operates quietly in the background.
 
 
 == SY Class
@@ -94,20 +129,16 @@ to implement the three lifecycle phases of a `Scenario` - like a Game:
 All devices created by the scenario carry the unique ID prefix `sy-` +
 so they can be identified and cleaned up on the server.
 
-The scenario is executed with the `ScenarioRunner` from the `traccar-realtime-service`:
-
-[source,java]
-----
-@Autowired ScenarioRunner runner;
-@Autowired RealTimeContext context;
-
-runner.execute(new ScotlandYard(3), context);
-----
-
 See `ScotlandYardIT` for an example of a test case 
-that executes each phase of the scenario explicitly for debugging.
+that executes only setup and shutdown of the scenario, +
+to make sure that the game can be initialized and cleaned up without errors. +
 
-    runner.init(game, context);
+  void initStopCycleWithDefaults() throws Exception {
+        :
+    initScenario(game);
+    // skip actual game play
+    shutdownScenario(game);
+        :
 
 
 // ScotlandYard roles & instances
@@ -116,10 +147,11 @@ that executes each phase of the scenario explicitly for debugging.
 == SY Contract
 
 It is important to understand that our version of the Scotland Yard Game +
-is played against the Traccar GTS as the common Game Board. +
+is played against the Traccar GTS as the common Game Board and Trusted Third Party. +
 In a first implementation, the players `users` can not communicate with each other! +
 Each player uses the same `scotland-yard.jar` to play from their local machine, +
-and relies on the realtime service to update the game board and the other players. 
+and relies on the realtime service 
+to update the Realtime State of the game board and players. 
 
 This is intentional, because the game is played in a _real-time_ environment, +
 where the trackers represent people or things moving in the real world. +
@@ -127,33 +159,38 @@ If they don't adhere to the rules of the game, +
 they will simply be disqualified and removed from the scenario. 
 
 For example, a car scenario might require that the players follow the traffic rules, +
-and if a simulated car is speeding all the time, 
-it can be removed from the scenario.
+and if a simulated car is speeding all the time, it can be removed from the scenario.
 
 
-== SY Instances
+=== SY Instances
 
-We'll jump ahead a bit just to give a notion of how the game 
-can be played over the network +
+We'll jump ahead a bit just to give a notion of how the game is played over the network +
 with multiple players against the same game board and rules:
 
 To setup, start or join a game, all you need is the `scotland-yard-x.y.z.jar`. +
-Use admin account to setup game:
+Create and use `admin` account to setup game:
 
-  ScotlandYard    - created game manager sy-game-manager-1794396653568 (id=599)
+  bm/bm-realtime-apps/scotland-yard$ 
+    java -jar target/scotland-yard-1.2.0-exec.jar \
+         --traccar.password=admin \
+         --traccar.email=admin@sceanario.com
+         
+or use any folder you dropped the `scotland-yard-x.y.z.jar` in.
+
+  ScotlandYard    - created game manager sy-game-manager (id=599)
   
-  ScotlandYard    - created player sy-misterX-1794396653568 (id=600)
-  RealTimeService - Creating device 'sy-misterX-1794396653568' 
-                      with uniqueId 'sy-misterX-1794396653568' and local tracker
+  ScotlandYard    - created player sy-misterX (id=600)
+  RealTimeService - Creating device 'sy-misterX' 
+                      with uniqueId 'sy-misterX' and local tracker
   
-  ScotlandYard    - created player sy-detectives-1794396653568 (id=601)
-  RealTimeService - Creating device 'sy-detective-1-1794396653568' ...
-  RealTimeService - Creating device 'sy-detective-2-1794396653568' ...
+  ScotlandYard    - created player sy-detectives (id=601)
+  RealTimeService - Creating device 'sy-detective-1' ...
+  RealTimeService - Creating device 'sy-detective-2' ...
 
 [NOTE]
 =====
-In the domain language of the game, we speak of _players_ and _pawns_, +
-but in the realtime service we speak of _users_ and _devices_. 
+In the domain language of the game, we speak of _Players_ and _Pawns_, +
+but in the realtime service we refer to Traccar _Users_ and _Devices_. 
 =====
 
 We have designed the game to run on top of the `traccar-realtime-service`, +
@@ -162,54 +199,57 @@ to _verify the game setup and the player credentials_. +
 Inside the repository, you can go to
 
 	bm/bm-traccar/traccar-realtime-service/target
+	              ------------------------
 
 and run
 
 	$java -jar traccar-realtime-service-6.14.2-1.2.0-RC-exec.jar \ 
           --traccar.password=scotland-yard \
-          --traccar.email=sy-game-manager-1794396653568@example.comom
+          --traccar.email=sy-game-manager@example.com
 
 to see what the game manager can see:
 
-  RealTimeRunner     - Login RealTimeController for 'sy-game-manager-1794396653568@example.com' ...
+  RealTimeRunner     - Login RealTimeController for 'sy-game-manager@example.com' ...
   RealTimeController - --- Loading initial users from server...   ---
-  RealTimeController - User.id601: sy-detectives-1794396653568@example.com
-  RealTimeController - User.id600: sy-misterX-1794396653568@example.com
+  RealTimeController - User.id601: sy-detectives@example.com
+  RealTimeController - User.id600: sy-misterX@example.com
   RealTimeController - --- Loading initial devices from server... ---
-  RealTimeController - Device.id345: sy-detective-1-1794396653568
-  RealTimeController - Device.id346: sy-detective-2-1794396653568
-  RealTimeController - Device.id344: sy-misterX-1794396653568
+  RealTimeController - Device.id345: sy-detective-1
+  RealTimeController - Device.id346: sy-detective-2
+  RealTimeController - Device.id344: sy-misterX
   RealTimeController - User logged in: admin
   RealTimeRunner - RealTimeController started and logged in successfully.
   RealTimeRunner - RealTimeService running ...
 
-He cannot see himself, but he can see two users / players and three devices / pawns. +
-(and three local trackers, which are listed in the full output). +
-Mister X ..
+He cannot see himself, but he can see two users / players and three devices / pawns +
+and three local trackers, which are not displayed here. +
+`sy-misterX` ..
 
-  --traccar.email=sy-misterX-1794396653568@example.com
+  --traccar.email=sy-misterX@example.com
                   ----------
-  RealTimeRunner - Login RealTimeController for 'sy-misterX-1794396653568@example.com' ...
-  RealTimeController - --- Loading initial users from server...   ---
-  RealTimeController - --- Loading initial devices from server... ---
-  RealTimeController - Device.id344: sy-misterX-1794396653568
+  RealTimeRunner - Login RealTimeController for 'sy-misterX@example.com' ...
+  RealTimeController - Device.id344: sy-misterX
 
 can not see himself. No users, but one device. +
-The detective user / player ..
+The `sy-detectives` user / player ..
 
-  --traccar.email=sy-detectives-1794396653568@example.com
+  --traccar.email=sy-detectives@example.com
                   -------------
-  RealTimeRunner - Login RealTimeController for 'sy-detectives-1794396653568@example.com' ...
-  RealTimeController - --- Loading initial users from server...   ---
-  RealTimeController - --- Loading initial devices from server... ---
-  RealTimeController - Device.id345: sy-detective-1-1794396653568
-  RealTimeController - Device.id346: sy-detective-2-1794396653568
+  RealTimeRunner - Login RealTimeController for 'sy-detectives@example.com' ...
+  RealTimeController - Device.id345: sy-detective-1
+  RealTimeController - Device.id346: sy-detective-2
 
 can see his two (or more) devices, but no users.
 
 Now you might get the idea of how the game is played. +
-Each player has his own instance of the game running on his local machine, +
-or you can open two terminals and to play a game with two players.
+Each player starts their local Game Instance with their player credentials:
+
+	java -jar scotland-yard-1.2.0-beta.jar \
+	    --traccar.email=<SY-ROLE>@example.com \
+	    --traccar.password=scotland-yard
+
+You can also open different terminals to run one game 
+with different credentials and roles.
 
 
 == SY Roles
@@ -220,58 +260,60 @@ What can be set up depends on the Traccar role of that user:
 - `admin` - creates a dedicated game manager and the players below it
 - `manager` - acts as game manager and creates the players as managed users
 - regular `user` - cannot create users and therefore cannot host a game. +
-  can _play the game in one of two roles_, if he has the credentials.
+  _Can play the game in one of two roles_ - if he has the credentials.
 
 You can run the Game Setup with a manager or admin user.
 
-- if the admin user is used, he should provide the manager credentials to a person.
+- if the admin user is used, he should provide the manager credentials to a person. +
+  Or you can ask your admin to create a dedicated game manager account for you, +
+  which is the preferred way to run a game. +
 
-- if the manager is used, he should provide the credentials to a person representing each role. 
+- then the manager should provide the credentials to a person representing each role. 
 
 - each role is played by a person with a device on his local machine.
-
-Each player is using the identical `scotland-yard-x.y.z.jar`, +
-but in a different _Instances_ with different Traccar credentials, +
-to play from their local machine.
 
 
 === SY properties
 
 After extending the `Scenario` class, we can implement the `initScenario()` method to set up the game. +
-But first we create the Scotland Yard Game Board with the `GameProps` class. +
+But first we create the Scotland Yard Game Board
 
   public ScotlandYard(Properties settings) {
     this.gameProps = new GameProps(settings);
 
-For simplicity, we have created a `GameProps` class to manage game properties. +
-Basically the server host, the manager credentials, and the player credentials are required to set up the game. +
+For simplicity, we have created a `bm.sy.init.GameProps` class to manage game properties: 
 
-Users represent persons (or machines) playing the game, +
-devices represent the pawns on the board.
+- Encapsulates loading application.properties from classpath (`loadProperties()`).
+- Implements property lookups with system property precedence and parsing
+- Supports both instance-based usage `new GameProps(settings)` and static utility calls.
+
+Basically the server host, the manager credentials, 
+and the player credentials are required to set up the game. 
+
+- `Users` represent persons (or machines) playing the game, +
+- `Devices` represent the pawns on the board.
 
 The players are created by the game manager and managed by him. +
 The pawns are linked to their player with a device permission:
 
-- *Mister X* gets one pawn
+- The *Mister X* player gets one pawn
 - The *Detectives* player gets one pawn per detective
-- All pawns get a local OsmAnd tracker registered so they can be moved with GPS players later on.
-
-The `bm.sy.init.GameProps`:
-
-- Encapsulates loading application.properties from classpath (loadProperties()).
-- Implements property lookups with system property precedence and parsing
-- Supports both instance-based usage `new GameProps(settings)` and static utility calls.
+- All pawns get a local OsmAnd tracker registered to submit their moves
 
 
-=== init - on your marks
+= Game Lifecycle
 
-After construction, the `ScotlandYard` scenario is initialized with the `initScenario()` method. 
+== initialize Game
 
-- The real-time service has been started, so we can fetch the current user and his role. 
-- The `bm.sy.init.GameInit` class is used to set up the game and register the players with their pawns. +
-  It encapsulates the initialization and role logic on the Traccar server, +
-- The Role of the current user is used to dispatch the game initialization to the correct method.
+After construction, the `ScotlandYard` scenario is initialized with the `initScenario()` method. +
+The real-time service has been started, so we can fetch the _current realtime user and his role_. 
 
+
+=== GameSetup - on your marks
+
+The `bm.sy.init.GameSetup` class is used to set up the game and register the players with their pawns. +
+It encapsulates the initialization and role logic on the Traccar server, +
+The Role of the current user is used to dispatch the game initialization to the correct method.
 
 [source,java]
 ----
@@ -279,49 +321,167 @@ After construction, the `ScotlandYard` scenario is initialized with the `initSce
   public void initScenario() throws Exception {
     traccarAccount = context.getRealtimeUser();
     hostRole = userApi.getTraccarRole(traccarAccount);
-    gameInit = new GameInit(context, traccarAccount, nrOfDetectives);
+    gameSetup = new GameSetup(context, nrOfDetectives);
 
     switch (hostRole) {
-      case ADMIN    -> gameInit.initGameAsAdmin();
-      case MANAGER  -> gameInit.initGameAsManager();
-      case REG_USER -> gameInit.playGameInRole();
+      case ADMIN    -> gameSetup.initGameAsAdmin();
+      case MANAGER  -> gameSetup.initGameAsManager();
+      case REG_USER -> gameSetup.playGameInRole();
     }
     :
     TODO
 ----
 
 Now we have clarified multi-instance execution, role credentials, and runtime verification against Traccar. +
-And we gain accessors to the game properties like `getPlayerRole(), getMyPawns(), getGameInit()`.
+And we gain accessors to the game properties like `getPlayerRole(), getMyPawns(), getGameSetup()`. +
+Everyone can access the game board and the pawns, but only the game manager can see all. 
 
 
-=== init - get set
+=== GameRegistry - get set
 
-Note that the `initScenario()` method is not completely implemented at this point! +
+The `initScenario()` method is not completly implemented at this point. +
 The Players have been created, but no one has sent their initial position from a valid start station on the game board. 
-Technically, they do not exist in the state controller yet, because they have not sent a message to the realtime service. 
-Only after the players have sent their initial position, the game can be started with `runScenario()`.
-And although we have created Devices with Trackers, the players could login and use their own devices to play the game.
 
-Each player starts their local instance of `scotland-yard-x.y.z.jar` with their player credentials:
+Technically they have not sent a message to the realtime service. +
+`RealTimeService.createDeviceWithTracker()` doesn't actually register a tracker + 
+//(its step 2 only logs),
+so _the scenario can invoke_ `getOrCreateTracker()` explicitly, if desired.
 
-[source,bash]
+Only after the players have sent their initial position, the game can be started with `runScenario()`. 
+
+To bridge the gap between static server provisioning and live game execution, +
+the scenario introduces the `GameRegistry` (`bm.sy.init.GameRegistry`). +
+This serves as a *general rendezvous and synchronization barrier pattern* +
+applicable to almost any realtime tracking scenario.
+
+While `GameSetup` registers users and devices via the REST API, 
+it only creates records in the database. +
+It cannot guarantee that:
+
+* Physical or simulated GPS trackers are turned on and actively transmitting.
+* Telemetry messages are being received over the Traccar WebSocket by the `RealTimeController`.
+* Participants are located at valid, designated starting station.
+
+The `GameRegistry` addresses this by acting as the *registration desk* during initialization:
+
+[source,java]
 ----
-java -jar scotland-yard-1.2.0-beta.jar \
-    --traccar.email=sy-misterX@example.com \
-    --traccar.password=scotland-yard
+    // the host opens the registry for incoming start stations:
+    if (hostRole == TraccarRole.ADMIN || hostRole == TraccarRole.MANAGER) {
+      gameRegistry = new GameRegistry(
+          realtimeContext,
+          gameSetup.getGameBoard(),
+          gameSetup.getMisterXpawn(),
+          gameSetup.getDetectivePawns());
+      gameRegistry.openRegistry();
+    }
 ----
 
-When logging in as a regular user, the scenario welcomes the player in their assigned role, discovers their pawns, and waits for them to send their initial position from a valid start station on the game board.
+The scenario then awaits check-in with `game.awaitRegistrations()` (or automatically at the start of `runScenario()`):
+
+[source,java]
+----
+    // wait until all pawns report (or timeout):
+    game.awaitRegistrations();
+----
+
+==== Lifecycle & Validation
+
+The `GameRegistry` follows a strict three-phase lifecycle:
+
+. *Open Registry (`openRegistry()`)* +
+  The registry opens and begins polling the `RealTimeController` +
+  for live position updates received from Traccar's WebSocket stream.
+
+. *Await Registrations (`awaitRegistrations(timeout)`)* +
+  The host thread blocks with a configurable polling interval and timeout. +
+  If any participant fails to check in before the deadline, +
+  the registry fails fast with an `IllegalStateException`, allowing graceful abort.
+
+. *Close Registry (`closeRegistry()`)* +
+  Once all required pawns have registered (or upon timeout/abort), +
+  the desk closes. No further registrations are accepted, +
+  and the scenario advances to `runScenario()`.
+
+In addition to verifying device connectivity, +
+the registry enforces *domain-specific validation rules* on the initial positions:
+
+* *Start station matching & slot allocation*: +
+  For detectives, reported coordinates must match a valid, unoccupied start station +
+  on the `GameBoard` within a tolerance radius (default 50 meters). +
+  Two detectives cannot claim the same station.
+
+* *Asymmetric role rules (Life Signs)*: +
+  _Mister X_ does not disclose his start station publicly. +
+  He only needs to submit a *life sign* confirming his device is transmitting. +
+  Typically, he sends coordinates outside the `GameBoard` to keep his location hidden.
+
+* *Status inspection*: +
+  The registry exposes query methods such as `allRegistered()`, `missingPawns()`, +
+  and `getStartStation(pawn)`, making it straightforward for hosts to monitor check-in progress.
 
 
-=== run - go
+==== Applicability to Realtime 
 
-Once the players are ready:
+This registry pattern generalizes naturally to most realtime scenarios:
+
+* *Races & Sports*: Waiting for all runners or vehicles to arrive at their designated starting boxes or gates before dropping the flag.
+* *Fleet & Logistics*: Ensuring all delivery trucks or drones have acquired GPS fix and reported from their assigned distribution hub before triggering dispatch routes.
+* *Mixed Reality Simulations*: Permitting human players with mobile tracking apps and automated GPX playback bots to rendezvous simultaneously without requiring custom peer-to-peer protocols. 
+
+Traccar GTS serves as the trusted third party and the single source of truth.
+
+
+When logging in as a regular user, 
+the scenario welcomes the player in their assigned role, discovers their pawns, 
+and waits for them to send their initial position from a valid start station on the game board.
+
+
+== run Game
+
+Once all players are registered and have sent their initial positions, the game can begin. 
 
 * The game moves round by round through `runScenario()`.
 * Every player moves their pawns along the links of the `GameBoard`.
-* The game manager observes all pawns across the board, while detectives only see their own pawns and periodic reveals of Mister X.
+* The game manager observes all pawns across the board, +
+  while detectives only see their own pawns and periodic reveals of Mister X.
 * At game completion, resources are cleaned up in `shutdownScenario()`.
 
+At this point we have a Registry in place to ensure all players are accounted for. +
+And we have the `runScenario()` method to implement the actual game play. +
+Before we implement the game play, we will also implement the `shutdownScenario()` method. 
 
 
+== shutdown - GAME OVER
+
+Implementing the `shutdownScenario()` method is very helpful at development time, +
+because it finalizes the game cycle and cleans up the game board 
+and removes all entities from the server. +
+Good manners dictate that the game manager should leave the server in a clean state +
+and thoughtful developers keep setup and teardown methods symetrical.
+
+  @Override
+  public void shutdownScenario() throws Exception { gameSetup.cleanup(); }
+
+In short, we are cleaning up the game setup. +
+Note that we can still add a cleanup logic for a more fine grained exit. 
+
+For example, you might want to keep the game persisted for a while, +
+to replay and analyze the game play and the moves of the players. +
+On a large game platform, we could add a game-timestamp to all _entity names_, 
+
+[source,xml]
+----
+                                     =============
+created game manager sy-game-manager-1794396653568 (id=599)
+           created player sy-misterX-1794396653568 (id=600)
+         Creating device 'sy-misterX-1794396653568' 
+        created player sy-detectives-1794396653568 (id=601)
+     Creating device 'sy-detective-1-1794396653568' ...
+     Creating device 'sy-detective-2-1794396653568' ...
+                                     =============
+----
+
+so we can keep game histories and replay each game anytime. 
+
+Or to re-run multiple games in parallel!

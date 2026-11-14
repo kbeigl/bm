@@ -33,30 +33,28 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ContextConfiguration;
 
-@SpringBootTest(properties = "logging.config=classpath:logback-test.xml")
+@SpringBootTest
 @ContextConfiguration(
     classes = {ApiService.class, ApiConfig.class, ScenarioLoader.class, ScenarioConfig.class})
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class ScenarioLoaderIT {
   private static final Logger logger = LoggerFactory.getLogger(ScenarioLoaderIT.class);
 
-  // apply interface Api instead of ApiService
+  // use interface Api instead of ApiService
   @Autowired protected Api api;
-  @Autowired ScenarioLoader scenarioSetup;
+  @Autowired ScenarioLoader scenario;
 
   @Test
   @Order(1)
   void shouldSetupScenario() {
-    scenarioSetup.setupScenario();
-    // move into scenarioSetup and remove api from here?
-    // we are admin now
-    // verify server settings
+    scenario.setupScenario();
+    // we are admin now - verify server settings
     Server server = api.getServerApi().getServer();
-    // logger.info("Server Info: {}", server);
+    logger.debug("Server Info: {}", server);
     assertTrue(server.getRegistration(), "Server registration should be enabled");
 
     // verify users
-    Long adminId = scenarioSetup.admin.getId();
+    Long adminId = scenario.admin.getId();
     User serverAdmin = api.getUsersApi().getUser(adminId);
     logger.info(
         "Found Admin User.id{}: {}/{}",
@@ -69,6 +67,6 @@ public class ScenarioLoaderIT {
   @Test
   @Order(2)
   void shouldTeardownScenario() {
-    scenarioSetup.teardownScenario();
+    scenario.teardownScenario();
   }
 }

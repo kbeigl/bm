@@ -26,11 +26,16 @@ image::../diagrams/SY-boardWithPawns.jpg[Scotland Yard Board Game, width={scotla
 
 == Format
 
-The game board is represented as a `FeatureCollection` of `Feature` s in GeoJSON format. 
-In order to play the game, we need to know the stations and the connections between them. 
+`london.geojson` is a standard https://datatracker.ietf.org/doc/html/rfc7946[RFC 7946] 
+`FeatureCollection` +
+and can be opened directly in JOSM, QGIS and many other GIS tools. +
+Coordinates are `[lon, lat]` in EPSG:4326. +
 Let's look at the two different feature types in the file `london.geojson`:
 
+
 === Station features
+
+One `Point` per station, `id` = `station-<no>`:
 
 [source,json]
 ----
@@ -133,43 +138,13 @@ In a Scotland Yard scenario the players use the same data sources to participate
 The game controller is oberving the game and can check that the game rules are followed.
 
 
-=== build the adjacency
+== Gameset
 
-The adjacency of `london.geojson` itself was built from OpenStreetMap data with the following steps: 
+The game board is represented as a `FeatureCollection` of `Feature` s in GeoJSON format. 
+In order to play the game, we need to know the stations and the connections between them. 
+We will use the station and link classes to build a graph representation of the game board
+in the `bm.sy.gameset` package.
 
-	1. Fuzzy-match each `no → name` entry against the `railway=station/public_transport=station` node names +
-        (and bus-stop names for stations without tube access) to get `no → (lat, lon, osm_id)`.
-	2. For `UGRD/BUS` edges: for each `route=subway/route=bus` relation, walk its ordered stop members; +
-        wherever two consecutive stops both happen to be mapped board stations, +
-        add a `TAXI/BUS/UGRD` edge of the appropriate type between those two `NO` s.
-	3. For `TAXI` edges: snap each station to the nearest road network node, +
-        run *shortest-path/adjacency* on the `roads.osm.pbf` graph, +
-        and connect station pairs reachable via a short link not passing through a third station.
-
-
-[[game-board]]
-== Graph in Java 
-
-The class `bm.sy.gameset.GameBoard` is the authoritative in-memory graph of the board.
-The Game Board is a singleton, immutable and thread safe. 
-It is plain Java, created once by the Game Controller and shared with all Players
-to analyze the game status and to plan their strategies.
-Since the graph *cannot be modified after instantiation* a single instance is safe to share.
-
-[source,java]
-----
-GameBoard board = new GameBoard();              // loads london.geojson from the classpath
-
-Station kingsCross   = board.getStation(13);
-Set<Station> byTube  = board.getNeighbors(kingsCross, Modality.SUB);         // 46, 67, 89
-Set<Station> anyMove = board.getNeighbors(kingsCross);    // 4, 14, 23, 24, 46, 52, 67, 89
-
-boolean legal = board.canMove(kingsCross, board.getStation(46), Modality.SUB);     // true
-Link tube = board.getLink(kingsCross, board.getStation(46), Modality.SUB).orElseThrow();
-LineString route = tube.route();                       // the printed route with 6 vertices
-----
-
-=== Classes
 
 [cols="1,4", options="header"]
 |===
@@ -200,49 +175,10 @@ A "move with any ticket" is simply the union over all modalities - `getNeighbors
 therefore no `ANY` modality is needed in the enum.
 
 
-=== GeoTools Parsing
+== Board API
 
-// link to Global Positioning: generated-docs/bm-tracker/bm-tracker.html
-
-We use the GeoTools library for parsing the GeoJSON file.
-The `london.geojson` is parsed with the  
-https://docs.geotools.org/latest/userguide/library/data/[GeoTools] 
-`DataStore` API and the `FeatureCollection` is read with a `GeoJSONReader`  
-(`org.geotools:gt-geojson-core`).
-The reader streams the `FeatureCollection` as `SimpleFeature` s with JTS geometries,
-and handles the two different feature schemas (stations and links) in one file.
-The constructor of `GameBoard` processes the features in a single pass:
-
-. *Station features* (`kind=station`, `Point`) become `Station` objects, 
-  keyed by `no` in a sorted map. +
-  The neighbour lists `taxi`, `bus`, `underground` and `boat` +
-  are read into the *adjacency* `station -> modality -> set of station numbers`.
-. *Link features* (`kind=link`, `LineString`) become `Link` objects. + 
-  The `transport` property selects the `Modality`, `from` / `to` / `via` the stations. +
-  Every link is also added to the adjacency, so a link without a neighbour entry 
-  (or vice versa) can never get lost.
-. All geometries expand the *bounding box*, +
-  a `ReferencedEnvelope` in WGS84 
-  with `x` = longitude and `y` = latitude (GeoJSON order).
-. After the pass the adjacency is made *symmetric* (the graph is undirected), +
-  station numbers are resolved to the shared `Station` instances +
-  and all collections are wrapped unmodifiable.
-
-Inconsistent data 
-
-* a neighbour or link referencing an unknown station, 
-* a duplicate station or link
-* an unknown `transport` 
-* or a station linking to itself 
-
-is rejected with an `IllegalStateException` at construction time.
-Properties are accepted as native JSON types (generator) *and* as strings (JOSM export).
-
-The top level `bbox` member of the file is *not* used; the bounding box is always
-computed from the actual geometries and therefore stays correct after editing the file.
-
-
-=== Board API
+The Board API provides the actual State of the Game Board, +
+which the controller and the players can use to navigate the board.
 
 [cols="2,3", options="header"]
 |===
@@ -270,7 +206,7 @@ All `getNeighbors` methods also exist with an `int` station number
 and return sets ordered by station number.
 
 
-=== Tests
+== Testing
 
 `GameBoardTest` is a plain JUnit 5 test, which loads the board once and verifies the 
 facts of the London board: 199 stations, 461 links (344 taxi, 96 bus, 18 underground, 3 boat), 

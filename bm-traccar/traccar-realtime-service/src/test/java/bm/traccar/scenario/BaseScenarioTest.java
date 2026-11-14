@@ -52,9 +52,7 @@ import org.springframework.test.annotation.DirtiesContext;
  * }
  * </pre>
  */
-@SpringBootTest(
-    classes = RealTimeApp.class,
-    properties = "logging.config=classpath:logback-test.xml")
+@SpringBootTest(classes = RealTimeApp.class)
 @Import({RealTimeContext.class, ScenarioRunner.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -70,34 +68,50 @@ public abstract class BaseScenarioTest extends BaseRealTimeAppTest {
   @BeforeAll
   public void setup() throws Exception {
     super.setup();
-    // is this clean? should be set implicitly with successful login ==
+
+    logger.info("initial test-admin user: {}", admin);
+    logger.info("RealTimeUser: {}", realTimeContext.getRealtimeUser());
+
+    // is this clean? should be set implicitly with successful login
     // setup scenario-specific context
     //    if (admin != null) {
     //      realTimeContext.setRealtimeAdmin(admin);
     //    }
-    // ==
-    logger.info("RealTimeContext initialized");
+
     logger.debug("  - RealTimeController: {}", realTimeContext.getRealTimeController() != null);
     logger.debug("  - Api: {}", realTimeContext.getApi() != null);
     logger.debug("  - TrackerRegistration: {}", realTimeContext.getTrackerRegistration() != null);
     logger.debug("  - RealTimeService: {}", realTimeContext.getService() != null);
+    logger.info("RealTimeContext initialized");
   }
 
   @AfterAll
   public void teardown() {
     logger.info("Tearing down BaseScenarioTest");
-    realTimeContext.setRealtimeUser(null);
+    // realTimeContext.setRealtimeUser(null);
     // handle controller shutdown and admin user cleanup
     super.teardown();
   }
 
   /**
-   * Helper method to execute a scenario.
+   * Helper methods to execute a scenario or its phases.
    *
    * @param scenario the scenario to execute
    * @throws Exception if scenario execution fails
    */
   protected void executeScenario(Scenario scenario) throws Exception {
     scenarioRunner.execute(scenario, realTimeContext);
+  }
+
+  protected void initScenario(Scenario scenario) throws Exception {
+    scenarioRunner.init(scenario, realTimeContext);
+  }
+
+  protected void runScenario(Scenario scenario) throws Exception {
+    scenarioRunner.run(scenario);
+  }
+
+  protected void shutdownScenario(Scenario scenario) throws Exception {
+    scenarioRunner.shutdown(scenario);
   }
 }

@@ -16,7 +16,7 @@ click image to get more details
 
 == intro
 
-Blue Marble Simulations `bm-sim` is a Java-based multi-module Maven project focused on GPS tracking simulations. 
+Blue Marble `bm` is a Java-based multi-module Maven project focused on GPS tracking simulations. 
 It provides client-side tooling around Traccar, integrating it with Spring Boot and Apache Camel 
 to simulate and process location data in real-time. 
 
@@ -93,11 +93,11 @@ include::./bm-traccar/traccar-api-client/traccar-api-client.adoc[lines=9..14]
 xref:./bm-traccar/traccar-api-client/traccar-api-client.adoc[details ...]
 
 
-=== `realtime-client`
+=== `realtime-controller`
 
-include::./bm-traccar/traccar-realtime-client/traccar-realtime-client.adoc[lines=7..14]
+include::./bm-traccar/traccar-realtime-controller/traccar-realtime-controller.adoc[lines=7..14]
 
-xref:./bm-traccar/traccar-realtime-client/traccar-realtime-client.adoc[details ...]
+xref:./bm-traccar/traccar-realtime-controller/traccar-realtime-controller.adoc[details ...]
 
 
 === `realtime-service`

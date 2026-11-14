@@ -16,6 +16,7 @@
  */
 package bm.traccar.api.scenario;
 
+import bm.traccar.api.Api;
 import bm.traccar.api.ApiConfig;
 import bm.traccar.api.ApiException;
 import bm.traccar.api.ApiService;
@@ -30,7 +31,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * Base class for integration tests using Spring Boot. This class provides a common setup and
@@ -45,10 +45,8 @@ import org.springframework.test.annotation.DirtiesContext;
  * <p>It disables JMX for faster test execution and provides pre-configured Camel test utilities
  * like CamelContext and ProducerTemplate.
  */
-@SpringBootTest(
-    properties = "logging.config=classpath:logback-test.xml",
-    classes = BaseScenarioTest.TestConfig.class)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@SpringBootTest(classes = BaseScenarioTest.TestConfig.class)
+// @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class BaseScenarioTest {
   private static final Logger logger = LoggerFactory.getLogger(BaseScenarioTest.class);
@@ -57,14 +55,23 @@ public abstract class BaseScenarioTest {
   @Import({ScenarioLoader.class, ScenarioConfig.class, ApiService.class, ApiConfig.class})
   @Configuration
   public static class TestConfig {
-    // This class can be empty, it holds the annotations.
+    // class can be empty, it holds the annotations.
+    // test-specific beans can be defined here
   }
 
+  @Autowired protected ApiService api;
+  // readability
+  Api.Users usersApi;
+  Api.Devices devicesApi;
+  Api.Permissions permissionApi;
   @Autowired protected ScenarioLoader scenario;
 
   @BeforeAll
   public void setup() throws ApiException {
     scenario.setupScenario();
+    usersApi = api.getUsersApi();
+    devicesApi = api.getDevicesApi();
+    permissionApi = api.getPermissionsApi();
   }
 
   @AfterAll

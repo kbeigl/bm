@@ -24,7 +24,7 @@
     <parent>
         <groupId>bm</groupId>
         <artifactId>bm-parent</artifactId>
-        <version>1.2.0-RC</version>
+        <version>1.2.0</version>
         <relativePath>../bm-parent</relativePath>
     </parent>
 
@@ -72,7 +72,7 @@
         </dependency>
         <dependency>
             <groupId>bm</groupId>
-            <artifactId>traccar-realtime-client</artifactId>
+            <artifactId>traccar-realtime-controller</artifactId>
             <version>${traccar.version}-${project.version}</version>
         </dependency>
         <dependency>
@@ -173,11 +173,16 @@
                                     <targetPath>bm-traccar/traccar-api-client</targetPath>
                                     <includes>
                                         <include>**/*.adoc</include>
+                                        <!-- images are kept in <doc folder>/diagrams, matching the global imagesdir -->
+                                        <include>**/diagrams/*.jpg</include>
+                                        <include>**/diagrams/*.png</include>
+                                        <include>**/diagrams/*.gif</include>
+                                        <include>**/diagrams/*.svg</include>
                                     </includes>
                                 </resource>
                                 <resource>
-                                    <directory>${maven.multiModuleProjectDirectory}/bm-traccar/traccar-realtime-client/asciidoc</directory>
-                                    <targetPath>bm-traccar/traccar-realtime-client</targetPath>
+                                    <directory>${maven.multiModuleProjectDirectory}/bm-traccar/traccar-realtime-controller/asciidoc</directory>
+                                    <targetPath>bm-traccar/traccar-realtime-controller</targetPath>
                                     <includes>
                                         <include>**/*.adoc</include>
                                     </includes>
@@ -313,7 +318,7 @@
                                 <traccar-openapitools-client-docs>${project.build.directory}/generated-docs/bm-traccar/traccar-openapitools-client</traccar-openapitools-client-docs>
                                 <traccar-api-client-docs>${project.build.directory}/generated-docs/bm-traccar/traccar-api-client</traccar-api-client-docs>
                                 <traccar-realtime-service-docs>${project.build.directory}/generated-docs/bm-traccar/traccar-realtime-service</traccar-realtime-service-docs>
-                                <traccar-realtime-client-docs>${project.build.directory}/generated-docs/bm-traccar/traccar-realtime-client</traccar-realtime-client-docs>
+                                <traccar-realtime-controller-docs>${project.build.directory}/generated-docs/bm-traccar/traccar-realtime-controller</traccar-realtime-controller-docs>
                             </attributes>
                             <sourceDocumentExtensions>
                                 <sourceDocumentExtension>adoc</sourceDocumentExtension>

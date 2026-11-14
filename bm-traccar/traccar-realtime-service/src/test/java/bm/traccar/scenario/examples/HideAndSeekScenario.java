@@ -61,17 +61,18 @@ public class HideAndSeekScenario extends Scenario {
     // Create manager user (can see all devices)
     managerUser = createUser("manager-" + timestamp, "manager@example.com", true);
     managerUser.setDeviceLimit(5);
-    managerUser = context.getApi().getUsersApi().updateUser(managerUser.getId(), managerUser);
+    managerUser =
+        realtimeContext.getApi().getUsersApi().updateUser(managerUser.getId(), managerUser);
 
     // Create hide user (runner)
     hideUser = createUser("hide-" + timestamp, "hide@example.com", false);
     hideUser.setDeviceLimit(1);
-    hideUser = context.getApi().getUsersApi().updateUser(hideUser.getId(), hideUser);
+    hideUser = realtimeContext.getApi().getUsersApi().updateUser(hideUser.getId(), hideUser);
 
     // Create seek user (chasers)
     seekUser = createUser("seek-" + timestamp, "seek@example.com", false);
     seekUser.setDeviceLimit(2);
-    seekUser = context.getApi().getUsersApi().updateUser(seekUser.getId(), seekUser);
+    seekUser = realtimeContext.getApi().getUsersApi().updateUser(seekUser.getId(), seekUser);
 
     logger.info("Created users: manager, hide, seek");
 
@@ -122,7 +123,7 @@ public class HideAndSeekScenario extends Scenario {
     for (Device device : createdDevices) {
       try {
         // use uniqueId to delete device
-        context.getApi().getDevicesApi().deleteDevice(device.getId());
+        realtimeContext.getApi().getDevicesApi().deleteDevice(device.getId());
         logger.info("Deleted device: {}", device.getName());
       } catch (Exception e) {
         logger.warn("Failed to delete device {}: {}", device.getName(), e.getMessage());
@@ -132,7 +133,7 @@ public class HideAndSeekScenario extends Scenario {
     // Delete users
     for (User user : createdUsers) {
       try {
-        context.getApi().getUsersApi().deleteUser(user.getId());
+        realtimeContext.getApi().getUsersApi().deleteUser(user.getId());
         logger.info("Deleted user: {}", user.getName());
       } catch (Exception e) {
         logger.warn("Failed to delete user {}: {}", user.getName(), e.getMessage());
@@ -151,7 +152,7 @@ public class HideAndSeekScenario extends Scenario {
     user.setPassword("test-password");
     user.setAdministrator(isAdmin);
 
-    user = context.getApi().getUsersApi().createUser(user);
+    user = realtimeContext.getApi().getUsersApi().createUser(user);
     createdUsers.add(user);
     logger.info("Created user: {} (id={})", user.getName(), user.getId());
     return user;
@@ -163,7 +164,7 @@ public class HideAndSeekScenario extends Scenario {
     device.setUniqueId(uniqueId);
     device.setModel("test-model");
 
-    device = context.getApi().getDevicesApi().createDevice(device);
+    device = realtimeContext.getApi().getDevicesApi().createDevice(device);
     createdDevices.add(device);
     logger.info("Created device: {} (id={})", device.getName(), device.getId());
     return device;
