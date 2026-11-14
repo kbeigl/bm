@@ -39,7 +39,7 @@ import org.springframework.test.context.TestPropertySource;
  * created in the Traccar database in @BeforeAll method. Consequently, the admin and regular user
  * should be logged in the tests to perform API calls.
  */
-@SpringBootTest(properties = "logging.config=classpath:logback-test.xml")
+@SpringBootTest
 // Tell Spring Boot to create a context containing ONLY these beans.
 // ApiConfig brings the generated *Api beans AND the ApiAspect (ApiException contract).
 @ContextConfiguration(classes = {ApiService.class})
@@ -81,7 +81,6 @@ public abstract class BaseIntegrationTest {
   public void setup() throws ApiException {
     logger.info("--- create Admin and User ---");
     api.setBearerToken(virtualAdmin);
-    // make the suite idempotent: remove leftovers of aborted earlier runs
     deleteUserIfExists(userMail);
     deleteUserIfExists(adminMail);
     User user = api.getUsersApi().createUserWithCredentials(userName, userPassword, userMail);

@@ -1,0 +1,27 @@
+name: Full Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  full-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build with Maven (including integration tests, without documentation)
+        run: |
+          ./mvnw -B -ntp verify \
+            --file pom.xml \
+            -Dintegration.tests.skip=false \
+            -Ddocker.skip.tests=false \
+            -Dopenapi.skip=false \
+            -Dasciidoc.process.skip=true

@@ -231,7 +231,7 @@ with different Authentications we get different results:
 
 [source,xml]
 ----
-UsersApiIT - Authenticated: ApiKey.BearerToken=VIRTUAL_ADMIN_ACCESS
+UsersApiIT - Authenticated: ApiKey.BearerToken=*****
 UsersApiIT - User: admin@domain.com true 0 0 464
 UsersApiIT - User: user@domain.com false 0 0 463
 

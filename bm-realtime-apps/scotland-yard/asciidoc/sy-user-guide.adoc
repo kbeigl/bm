@@ -24,9 +24,8 @@ Detectives can and should communicate their strategies to catch Mister X.
 :scotland-yard-image-width: 800
 
 [.text-center]
+.map of London with 199 stations, which is the basis for the Scotland Yard Game.
 image::scotland-yard.jpg[Scotland Yard board, width={scotland-yard-image-width}, link=diagrams/scotland-yard.jpg, window=_blank]
-
-BU Figure x: a map of London with 199 stations, which is the basis for the Scotland Yard Game.
 
 [.text-center]
 link:scotland-yard.jpg[Open game board in new tab for more details, window=_blank]

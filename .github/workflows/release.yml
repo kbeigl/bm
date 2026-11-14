@@ -12,6 +12,8 @@ on:
 jobs:
   build:
     uses: ./.github/workflows/build.yml
+    with:
+      generate-docs: true
 
   release:
     needs: build
@@ -27,6 +29,17 @@ jobs:
         with:
           name: build-artifacts
 
+      - name: Download HTML documentation
+        uses: actions/download-artifact@v4
+        with:
+          name: html-documentation
+          path: bm-docs/target/generated-docs/
+
+      - name: Archive HTML documentation
+        run: |
+          test -f bm-docs/target/generated-docs/bm.html
+          tar -czf "bm-docs-${GITHUB_REF_NAME}.tar.gz" -C bm-docs/target/generated-docs .
+
       - name: Find JAR files
         id: find_jars
         run: |
@@ -34,7 +47,7 @@ jobs:
           API_CLIENT=$(find bm-traccar/traccar-api-client/target -name 'traccar-api-client-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
           REALTIME=$(find bm-traccar/traccar-realtime-service/target -name 'traccar-realtime-service-*-exec.jar' | head -n 1)
           REALTIME_ORIG=$(find bm-traccar/traccar-realtime-service/target -name 'traccar-realtime-service-*.jar' ! -name '*-exec.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
-          GPX_PLAYER=$(find bm-tracker/gps-osmand-player/target -name 'gpx-player-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+          GPX_PLAYER=$(find bm-tracker/gpx-osmand-player/target -name 'gpx-player-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
 
           test -n "$OPENAPITOOLS"
           test -n "$API_CLIENT"
@@ -61,3 +74,4 @@ jobs:
             ${{ steps.find_jars.outputs.realtime_client }}
             ${{ steps.find_jars.outputs.realtime_client_original }}
             ${{ steps.find_jars.outputs.gpx_player }}
+            bm-docs-${{ github.ref_name }}.tar.gz

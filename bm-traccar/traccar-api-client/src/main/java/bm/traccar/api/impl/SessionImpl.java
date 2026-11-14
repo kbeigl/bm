@@ -53,13 +53,13 @@ public class SessionImpl implements Api.Session {
     logger.debug(" create session for {}", mail); // don't log password
     ResponseEntity<User> response = sessionApi.sessionPostWithHttpInfo(mail, password);
 
-    // response.getHeaders().forEach((key, value) -> logger.debug("Header '{}': {}", key, value));
-    User sessionUser = response.getBody(); // to avoid "unused" warning
-    logger.debug("received session user: {}", sessionUser);
+    User sessionUser = response.getBody();
+    logger.debug(
+        "received session user: {}",
+        sessionUser != null ? sessionUser.getEmail() : "no user returned");
 
     String jSessionId = extractJsessionId(response);
     if (jSessionId != null) {
-      logger.debug("received JSESSIONID: {}", jSessionId);
       return jSessionId;
     } else {
       logger.error("Failed to create session for user: {}", mail);
@@ -120,11 +120,10 @@ public class SessionImpl implements Api.Session {
     ResponseEntity<User> response = sessionApi.sessionGetWithHttpInfo(token);
     String jSessionId = extractJsessionId(response);
     if (jSessionId != null) {
-      logger.debug("received JSESSIONID: {}", jSessionId);
       return jSessionId;
     } else {
-      logger.error("Failed to get session for token: {}", token);
-      throw new ApiException(ApiErrorCode.NOT_FOUND, "Failed to get session for token: " + token);
+      logger.error("Failed to get session for supplied token");
+      throw new ApiException(ApiErrorCode.NOT_FOUND, "Failed to get session for supplied token");
     }
   }
 
@@ -133,8 +132,17 @@ public class SessionImpl implements Api.Session {
     if (response == null || response.getHeaders() == null) return null;
     List<String> cookies = response.getHeaders().get("Set-Cookie");
     if (cookies == null || cookies.isEmpty()) return null;
-    String[] parts = cookies.get(0).split(";")[0].split("=", 2);
-    return parts.length == 2 ? parts[1] : null;
+    for (String cookie : cookies) {
+      for (String attribute : cookie.split(";")) {
+        String value = attribute.trim();
+        int separator = value.indexOf('=');
+        if (separator > 0 && "JSESSIONID".equals(value.substring(0, separator).trim())) {
+          String sessionId = value.substring(separator + 1).trim();
+          return sessionId.isEmpty() ? null : sessionId;
+        }
+      }
+    }
+    return null;
   }
 
   @Override

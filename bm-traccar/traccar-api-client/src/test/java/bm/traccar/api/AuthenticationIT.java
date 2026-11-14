@@ -59,7 +59,7 @@ public class AuthenticationIT extends BaseIntegrationTest {
     // Get session for WebSocket connection
     String jsessionId =
         api.getSessionApi().createSessionGetJsessionId("employee@domain.com", "pass123");
-    logger.info("JSESSIONID for WebSocket: {}", jsessionId);
+    logger.info("Created a session for the WebSocket connection");
 
     // api.getSessionApi().getSessionGetJsessionId(jsessionId);
 
@@ -154,8 +154,11 @@ public class AuthenticationIT extends BaseIntegrationTest {
     HttpBasicAuth BasicAuth = (HttpBasicAuth) apiClient.getAuthentication("BasicAuth");
 
     // if usr/pwd = null then authenticated by ApiKey.BearerToken
-    logger.info("ApiKey.BearerToken={}", ApiKey.getBearerToken());
-    logger.info("         BasicAuth={}/{}", BasicAuth.getUsername(), BasicAuth.getPassword());
+    logger.info("ApiKey.BearerToken={}", ApiKey.getBearerToken() == null ? "not set" : "*****");
+    logger.info(
+        "         BasicAuth={}/{}",
+        BasicAuth.getUsername(),
+        BasicAuth.getPassword() == null ? "not set" : "*****");
 
     // Use the new whoIsAuthenticated() method
     logger.info("whoIsAuthenticated: {}", api.getAuthentication());

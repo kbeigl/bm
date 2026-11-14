@@ -83,7 +83,7 @@ jobs:
               <li><a href="bm-tracker/gps-osmand-tracker/gps-osmand-tracker.html">GPS OsmAnd Tracker</a></li>
               <li><a href="bm-tracker/gps-osmand-player/gps-osmand-player.html">GPS OsmAnd Player</a></li>
               <li><a href="bm-traccar/traccar-api-client/traccar-api-client.html">Traccar API Client</a></li>
-              <li><a href="bm-traccar/traccar-realtime-client/traccar-realtime-client.html">Traccar Realtime Client</a></li>
+              <li><a href="bm-traccar/traccar-realtime-controller/traccar-realtime-controller.html">Traccar Realtime Controller</a></li>
             </ul>
           </body>
           </html>

@@ -1,0 +1,108 @@
+:toc: left
+:toclevels: 3
+
+// = Game Lifecycle
+
+== Game Play
+
+After `initScenario()` has set up users, pawns and trackers, 
+`runScenario()` lets the *players* play the game. +
+The game only knows two Traccar roles that can participate 
+and the regular user only has two game roles:
+
+    switch (hostRole) {
+      case MANAGER  -> // holds all trackers: drives Mister X and the Detectives
+      case REG_USER -> switch (playerRole) {
+          case MISTER_X   -> new MisterX(..)
+          case DETECTIVES -> new Detectives(..)
+      }
+    }
+
+All players follow the same flow, 
+implemented once in `ScotlandYard.playRounds()`:
+
+    player.setupTrackers();        // trackers for all own pawns
+    player.register();             // start stations / life sign for the GameRegistry
+    awaitRegistrations();          // manager only
+    for (round = 1 .. nrOfRounds)
+        player.makeYourMove(round);
+
+
+=== Player - the interface
+
+The `bm.sy.player.Player` interface is what the game (or a game manager) invokes:
+
+[cols="1,2",options="header"]
+|===
+|method |purpose
+
+|`setupTrackers()` 
+|look up (or create) the `TrackerOsmAnd` of every own pawn
+
+|`register()` 
+|send the initial signal expected by the `GameRegistry`: 
+ detectives report distinct start stations, Mister X only a life sign
+
+|`makeYourMove(int round)` 
+|move all own pawns for the round - invoked by the game once per round
+|===
+
+
+=== ScotlandYardPlayer - keeping track of the game
+
+The abstract `ScotlandYardPlayer` holds everything a player needs 
+to keep track of the game and to plan the next move:
+
+* the shared `GameBoard` to look up legal moves
+* the own pawns (`Device`), their trackers and their current `Station`
+* the complete history of `Move` records (round, pawn, from, to, modality)
+* the opponent pawns and the station they were last *observed* at 
+  via `RealTimeController.getLatestPositionForDevice()`
+* the current round
+
+The core methods are
+
+[cols="1,2",options="header"]
+|===
+|method |purpose
+
+|`possibleMoves(pawn)` 
+|all legal moves from the pawn's station: one per modality and neighbour, 
+ excluding stations occupied by own pawns
+
+|`chooseMove(pawn, options)` 
+|the *strategy* - the default implementation picks a random option
+
+|`observeOpponents()` / `observe(pawn)` 
+|match the latest live position of an opponent to the nearest station 
+ (within 50 m, like the `GameRegistry`)
+
+|`placeAt(pawn, start)` / `moveTo(pawn, to, modality)` 
+|validate against the board, record the `Move` and send the position with the tracker
+|===
+
+The `Random` source is injected, so the random players are reproducible in tests 
+(see `ScotlandYardPlayerTest`, which runs without a Traccar server 
+by overriding the protected `send()` and `observe()` hooks).
+
+
+=== MisterX and Detectives - random players
+
+`MisterX` controls a single pawn. 
+On `register()` he shows that he is *ready* by appearing on the map at his hideout 
+York Bridge, Regent's Park (`MisterX.LIFE_SIGN_LAT/LON`) - on the board, 
+but not on a legal station, so the `GameRegistry` accepts the life sign 
+without learning anything about his start. 
+His first move (round 1, after the detectives have moved) takes him 
+from the hideout to a free start station `mrXstart`; from round 2 on he moves at random along the links. 
+He may use all modalities including the ferry 
+and never moves onto a station where a detective was observed.
+
+`Detectives` controls all detective pawns. 
+On `register()` each pawn is placed on a distinct random start station. 
+Each round every pawn moves at random by taxi, bus or underground 
+to a station not occupied by another detective - 
+unless Mister X was seen next door, then the detective goes for the arrest.
+
+Both players are driven by the manager in `ScotlandYardPlayIT.init2runScenario()`, +
+the explicit preimplementation of `ScotlandYard.runScenario()`.

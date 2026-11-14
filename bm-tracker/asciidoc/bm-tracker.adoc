@@ -9,7 +9,7 @@ These Devices are completly independant of any Tracking System,
 yet should adhere to standard protocols to be compatible with any Tracking System.
 
 The `bm-traccar` branch serves as the development environment for integrating specifically with the _Traccar GTS_. 
-A `traccar-realtime-client` will be used to observe one or many devices on the Tracking System.
+A `traccar-realtime-controller` will be used to observe one or many devices on the Tracking System.
 
 [NOTE]
 ====

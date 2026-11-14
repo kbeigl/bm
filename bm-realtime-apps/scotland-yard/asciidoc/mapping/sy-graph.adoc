@@ -6,8 +6,8 @@
 With the Scotland Yard game we want to explore *Digital Maps* and *Navigation Algorithms*. +
 For navigation we need a digital map of London and a *Graph* representation of the game board. + 
 The original Game Board provides the graph with stations as nodes and edges to move. +
-Therefore we will first extract the graph representation of the game board + 
-and then create a digital map of London with the help of OpenStreetMap.
+Therefore we first extracted the graph representation of the game board + 
+and then created a digital map of London with the help of OpenStreetMap.
 
 Then we will implement a navigation algorithm to find the shortest path 
 between two stations on the map and can be used be all players.
@@ -42,94 +42,26 @@ They are merely straight lines - called *Links* (`"kind": "link"`) - between the
 which is sufficient for game control.
 
 
+[[game-board]]
+== Graph in Java 
 
-== Format
+The class `bm.sy.gameset.GameBoard` is the authoritative in-memory graph of the board.
+The Game Board is a singleton, immutable and thread safe. 
+It is plain Java, created once by the Game Controller and shared with all Players
+to analyze the game status and to plan their strategies.
+Since the graph *cannot be modified after instantiation* a single instance is safe to share.
 
-`london.geojson` is a standard https://datatracker.ietf.org/doc/html/rfc7946[RFC 7946] `FeatureCollection` and +
-can be opened directly in JOSM, QGIS and many other GIS tools. + 
-Coordinates are `[lon, lat]` in EPSG:4326.
-
-=== Station features
-
-One `Point` per station, `id` = `station-<no>`:
-
-[source,json]
+[source,java]
 ----
-{
-  "type": "Feature",
-  "id": "station-13",
-  "geometry": { "type": "Point", "coordinates": [-0.1239491, 51.530609] },
-  "properties": {
-    "kind": "station",
-    "no": 13,
-    "name": "King's Cross St Pancras",
-    "start": true,
-    "pixel": [534, 70],
-    "geoSource": "osm",
-    "osmNode": 119274464,
-    "taxi": [4, 14, 23, 24],
-    "bus": [14, 23, 52],
-    "underground": [46, 67, 89],
-    "boat": []
-  }
-}
-----
+GameBoard board = new GameBoard();              // loads london.geojson from the classpath
 
-And here is how it looks in JOSM:
+Station kingsCross   = board.getStation(13);
+Set<Station> byTube  = board.getNeighbors(kingsCross, Modality.SUB);         // 46, 67, 89
+Set<Station> anyMove = board.getNeighbors(kingsCross);    // 4, 14, 23, 24, 46, 52, 67, 89
 
-.Station 13 in JOSM
-image::../../diagrams/station13attribs.jpg[Station 13, width={scotland-yard-image-width}, link=../diagrams/station13attribs.jpg, window=_blank]
-
-* `start` - one of the 18 start cards of the original game
-* `pixel` - legacy position on the board image (for drawing on `london.jpg`)
-* `geoSource` - `osm` for the 14 anchor stations with a known real position,
-  `tps` for interpolated stations (see <<georeferencing>>)
-* `taxi`, `bus`, `underground`, `boat` - neighbour station numbers per transport, +
-   i.e. all possible *Moves* from this station. 
-
-So the graph is fully encoded in the station features and any controller software +
-can simply read the station number and get its neighbours.
-
-
-=== Link features
-
-One `LineString` per connection, `id` = `<transport>-<lower no>-<higher no>`. +
-The legacy `VIA` stations are kept as intermediate vertices so the line follows
-the printed route:
-
-[source,json]
-----
-{
-  "type": "Feature",
-  "id": "underground-13-46",
-  "geometry": { "type": "LineString", "coordinates": [[...], [...], ...] },
-  "properties": { "kind": "link", "transport": "underground",
-                  "from": 46, "to": 13, "via": [47, 34, 22, 23] }
-}
-----
-
-Link-13-46 is a `LineString` with 5 vertices, the first and last are the stations, the others are the via stations. +
-
-.Underground connection between King's Cross St Pancras (13) and Baker Street (46)
-image::../../diagrams/Link-13-46.jpg[Station 13, width={scotland-yard-image-width}, link=../diagrams/Link-13-46.jpg, window=_blank]
-
-
-
-=== `board` member
-
-The foreign member `board` carries everything that is not a geometry:
-
-[source,json]
-----
-"board": {
-  "name": "London",
-  "formatVersion": "2.0",
-  "stationCount": 199, "linkCount": 461,
-  "startStations": [13, 26, 29, ...],
-    ...
-  },
-  "georeference": { ... }
-}
+boolean legal = board.canMove(kingsCross, board.getStation(46), Modality.SUB);     // true
+Link tube = board.getLink(kingsCross, board.getStation(46), Modality.SUB).orElseThrow();
+LineString route = tube.route();                       // the printed route with 6 vertices
 ----
 
 
@@ -168,6 +100,61 @@ anchors (exact at the anchors, smooth in between) and applied to the other
 other 13) estimates the accuracy of the interpolated stations:
 *median ~100 m, mean ~165 m, worst case ~420 m at the board edges*.
 
+
+== GeoTools Parsing
+
+// link to Global Positioning: generated-docs/bm-tracker/bm-tracker.html
+
+We use the GeoTools library for parsing the GeoJSON file.
+The `london.geojson` is parsed with the  
+https://docs.geotools.org/latest/userguide/library/data/[GeoTools] 
+`DataStore` API and the `FeatureCollection` is read with a `GeoJSONReader`  
+(`org.geotools:gt-geojson-core`).
+The reader streams the `FeatureCollection` as `SimpleFeature` s with JTS geometries,
+and handles the two different feature schemas (stations and links) in one file.
+The constructor of `GameBoard` processes the features in a single pass:
+
+. *Station features* (`kind=station`, `Point`) become `Station` objects, 
+  keyed by `no` in a sorted map. +
+  The neighbour lists `taxi`, `bus`, `underground` and `boat` +
+  are read into the *adjacency* `station -> modality -> set of station numbers`.
+. *Link features* (`kind=link`, `LineString`) become `Link` objects. + 
+  The `transport` property selects the `Modality`, `from` / `to` / `via` the stations. +
+  Every link is also added to the adjacency, so a link without a neighbour entry 
+  (or vice versa) can never get lost.
+. All geometries expand the *bounding box*, +
+  a `ReferencedEnvelope` in WGS84 
+  with `x` = longitude and `y` = latitude (GeoJSON order).
+. After the pass the adjacency is made *symmetric* (the graph is undirected), +
+  station numbers are resolved to the shared `Station` instances +
+  and all collections are wrapped unmodifiable.
+
+Inconsistent data 
+
+* a neighbour or link referencing an unknown station, 
+* a duplicate station or link
+* an unknown `transport` 
+* or a station linking to itself 
+
+is rejected with an `IllegalStateException` at construction time.
+Properties are accepted as native JSON types (generator) *and* as strings (JOSM export).
+
+The top level `bbox` member of the file is *not* used; the bounding box is always
+computed from the actual geometries and therefore stays correct after editing the file.
+
+
+=== build the adjacency
+
+The adjacency of `london.geojson` itself was built from OpenStreetMap data with the following steps: 
+
+	1. Fuzzy-match each `no → name` entry against the `railway=station/public_transport=station` node names +
+        (and bus-stop names for stations without tube access) to get `no → (lat, lon, osm_id)`.
+	2. For `UGRD/BUS` edges: for each `route=subway/route=bus` relation, walk its ordered stop members; +
+        wherever two consecutive stops both happen to be mapped board stations, +
+        add a `TAXI/BUS/UGRD` edge of the appropriate type between those two `NO` s.
+	3. For `TAXI` edges: snap each station to the nearest road network node, +
+        run *shortest-path/adjacency* on the `roads.osm.pbf` graph, +
+        and connect station pairs reachable via a short link not passing through a third station.
 
 
 [[verification]]

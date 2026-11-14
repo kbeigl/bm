@@ -44,6 +44,11 @@ public class RealTimeContext {
   private final TrackerRegistration trackerRegistration;
   private final RealTimeService service;
 
+  /**
+   * The user that is logged into the RealTime service. It can be set explicitly or retrieved from
+   * the RealTimeController if not set. Its credentials are used for internal REST API calls to
+   * ensure proper authentication.
+   */
   private User realtimeUser;
 
   public RealTimeContext(
@@ -113,17 +118,21 @@ public class RealTimeContext {
     if (realtimeUser != null) {
       return realtimeUser;
     }
-    return realTimeController.getCurrentUser().orElse(null);
+    return realTimeController.getControllerUser().orElse(null);
   }
 
   /**
-   * Set the user that is logged in to the RealTime service. This is typically called by the
-   * RealTimeRunner after successful login.
+   * Set the user that is logged in to the RealTime service. Credentials are stored in the User to
+   * allow scenarios use the REST API with the correct authentication and switch back to RTUser.
+   *
+   * <p>This is typically called by the RealTimeRunner after successful login.
+   *
+   * <p>Visibility is package-private to restrict access to the RealTimeRunner and prevent external
+   * modification.
    *
    * @param realtimeAdmin the admin User
    */
-  public void setRealtimeUser(User realtimeUser) {
-    // this is too simple. Check if the user is actually logged in.
+  void setRealtimeUser(User realtimeUser) {
     this.realtimeUser = realtimeUser;
   }
 }

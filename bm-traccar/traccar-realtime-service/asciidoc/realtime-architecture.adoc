@@ -298,8 +298,7 @@ we need to provide a way to start the `RealTimeService`
 The `org.springframework.boot.ApplicationRunner` interface is used to indicate 
 that a bean should run when it is contained within a SpringApplication. 
 That is a great entry point exactly after Spring Boot has started and all beans are initialized. 
-So let's define the starting point of each `RealTimeApp`
-
+So let's define the starting point of each `RealTimeApp` with a `RealTimeRunner`.
 
 [source,java]
 ----
@@ -309,11 +308,15 @@ So let's define the starting point of each `RealTimeApp`
       @Override
       public void run(ApplicationArguments args) throws Exception {
     
-        loginRealTimeAdmin(); // implies controller.loginAndInitialize(realtimeAdmin)
+        loginRealTimeAccountAtTraccar(email, password);
     
       }
 ----
-and use it to login (and initialize) with our existing Traccar Admin.
+
+The `run(..)` method is called just after the Spring Boot application has started. +
+It initializes the `RealTimeService` and login with the Traccar Admin account. +
+Note that the account must be created in the Traccar GTS before starting the `RealTimeApp` +
+and the credentials must be provided in the `application.properties` file.
 
 
 == Realtime *Architecture*

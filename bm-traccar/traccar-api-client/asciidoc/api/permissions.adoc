@@ -1,121 +1,248 @@
+:imagesdir: diagrams
 :toc: left
 :toclevels: 3
 :doctype: book
 
 == Permissions API
 
-The Permissions API allows you to manage permissions 
-for users, devices, groups, geofences, notifications, and other entities in Traccar.
+The Permissions API allows you to _manage permissions in tuple relationships_ +
+between Users, Devices, Groups, Geofences, Notifications, and other Traccar Entities. +
+For example, to create a new User and assign them a Device, you would:
 
-// see `PermissionsApiIT` in scenario package `bm.traccar.api.scenario`
+- create User via Users API
+- create Devices for those Users via Devices API
+- assign Devices to Users via Permissions API.
 
-
-=== development status `v.1.1.26`
-
-It was planed to create a number of Users and assign them to different Users. +
-Use admin to create Permissions for Users in Manager User List. 
-
-see investigations below
+Run the `PermissionsApiIT` in scenario package `bm.traccar.api.scenario` + 
+to better understand the following description.
 
 
-==== Conclusion
+=== Permission spec
 
-It was decided to go through the Users API to create Users and assign them to Managers, before creating Devices for those Users. 
-This is because the Traccar REST API does not support creating user-to-user management permissions 
-(the relationship that appears in the `TC_USER_USER` table when a manager manages a regular user).
+Traccar's Permission management is described in the
+https://www.traccar.org/permissions-groups/[official documentation]. +
+We'll boil the specification down to the following *Entity Tuples* that can be linked together:
 
-After User-User management the next step is to create Devices for those Users, which can be done via the Devices API.
+[width="40%", cols=">1,1", frame=none]
+|===
+| `*Id` has access   | to entity `*Id`
 
-After that we will come back to the Permissions API to assign Devices to Users, which can be done via the Permissions API.
+| `userId`   | `managedUserId`
+
+| `userId`   | `deviceId`
+
+| `userId`   | `groupId`
+
+| `userId`   | `calendarId`
+
+| `userId` +
+  `deviceId` +
+  `groupId`  | . +
+  `geofenceId` +
+  .
+
+| `userId` +
+  `deviceId` +
+  `groupId`  | . +
+  `notificationId` +
+  .
+  
+| `userId` +
+  `deviceId` +
+  `groupId`  | . +
+  `attributeId` +
+  . 
+
+| `userId` +
+  `deviceId` +
+  `groupId`  | . +
+  `driverId` +
+  . 
+
+| `userId` +
+  `deviceId` +
+  `groupId`  | . +
+  `commandId` +
+  . 
+|===
+
+Looking at the left side of the table, we see that a `userId` can be linked to any other entity +
+and there are three types of relations: user-, device-, and group permissions. +
+Tthe right side of the table is the "to entity `*Id`".
+
+// bad example: we dont have `reportId`
+
+The Traccar documentation describes how to create `1:n` relationships: +
+"Provide exactly two `*Id` query parameters matching the Permission body shape. +
+Use 0 on a side to mean "any", e.g. `?reportId=5&deviceId=0` lists all devices linked to report 5. +
+At least one side must be non-zero."
+
+When a manager manages a regular user the relationship appears in the `TC_USER_USER` table. +
+For example, we can look up the `userId / managedUserId` relationship in the database +
+and relate them to our little scenario, where a manager manages two regular users:
 
 
-=== Traccar Permission Model
+ SELECT * FROM TC_USER_USER;     // DB ID   role/user
+ USERID  	MANAGEDUSERID       //  876     manager  
+    876		877                 //  877      hide
+    876		878                 //  878      seek  
 
-- tried to create devices as admin, then assign them to users via permissions
-- **Problem:** Regular admins CANNOT assign their own devices to other users in Traccar
-- **Solution:** Create devices while authenticated AS the target user, 
-  so they automatically belong to that user
 
-Understanding Traccar's permission hierarchy:
+=== Permissions Groups
 
-1. **VirtualAdmin (Superuser)**
-   - Has unlimited access to all entities
-   - Can create cross-user permissions - *this is not confirmed !!*
-   - Configured in traccar.xml
-   - Used for system administration
+www.traccar.org/permissions-groups/
 
-2. **Administrator**
-   - Full access to their own entities
-   - Can create users and devices
-   - **Cannot assign their devices to other users** (requires superuser)
-   - Created with `administrator=true` flag
+"For example, if a geofence is linked to a group, it means that the geofence events +
+will be generated for all devices in the group and subgroups."
 
-3. **Manager**
-   - Can create limited users (`userLimit` > 0)
-   - Can create limited devices (`deviceLimit` > 0)
-   - Can manage permissions for their created users
-   - Must establish `userId -> managedUserId` relationships
+  => SY: send geofence event: "Player1 arrived at station 23"
 
-4. **Regular User**
-   - Can only access assigned devices
-   - Cannot create users or devices
-   - Cannot manage permissions
+
+=== Permission UI
+
+Administrators and managers can control permissions for their users from the Users menu in the settings. +
+It is accessible from the Connections menu option in the users list.
+
+// KEEP AN EYE ON THESE IMAGES - IMPROVE SCREENSHOTS WITH MORE CONNECTIONS
+
+.Admin `userId` and `deviceId` Connections
+[cols="a,a", width="70%", frame=none]
+|===
+|image::user-permissions.png[User Connections]
+|image::device-permissions.png[Device Connections]
+|===
+
+"When an object is shared between several users, they have full access to it, including deletion. + 
+If you want to avoid it, you can duplicate instances so that each user has their own object. +
+Duplicating a device with the same unique id is not possible, +
+so Traccar provides a special device readonly user setting to restrict users for modifying devices."
+
+
+== Implementation 
+
+=== problem 
+
+Traccar's Permission constructor requires exactly two keys in the JSON body: +
+owner + property, e.g. `userId + managedUserId`. +
+The generated DTO would serialize
+all other fields as null, which Traccar rejects with "Invalid permission". 
+
+While the **Traccar UI** allows clicking "Connections" to add regular users to a manager's users list, +
+the REST API endpoint `/permissions` POST has rejected this operation with:
+
+	400 Bad Request: "java.lang.IllegalArgumentException: Invalid permission"
+
+This originates from
+https://github.com/traccar/traccar/blob/master/src/main/java/org/traccar/model/Permission.java#L55[`Permission.<init>(line 56)`]
+in the Traccar server. +
+The Permission validation logic appears to:
+
+1. Accept _device permissions_: `userId` + `deviceId`
+2. Accept _group permissions_: `userId` + `groupId`
+3. Accept _geofence permissions_: `userId` + `geofenceId`
+4. **REJECT** _user-management permissions_: `userId` + `managedUserId`
+
+The API documentation lists user-to-user management as a valid permission combination.
+
+
+=== solution
+
+`ApiConfig` therefore configures the ApiClient's ObjectMapper with `Include.NON_NULL`, +
+so user-to-user (and user-to-device) permissions work via the REST API. +
+Omitting nulls is harmless for all other entities (missing fields keep their defaults).
+
+  @Bean
+  ApiClient apiClient() {
+    ObjectMapper mapper = ApiClient.createDefaultMapper(null);
+    mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
+    :
+
+
+== BaseScenarioTest
+
+This `BaseScenarioTest` class uses the `ScenarioLoader.setupScenario()` 
+to create an admin as virtual admin. +
+Then this new admin creates three users and three devices. 
+
+	  Users: admin, manager, hide, seek 
+	Devices: runnerDevice, chaser1Device, chaser2Device
+
+The manager has no users or devices assigned to them. +
+We now can relate user and device connections via the Permissions API in the tests.
+
+
+It is also helpful to set debug points and inspect the Traccar frontend UI 
+to see the connections, +
+and/or query the database tables `TC_USER_USER` and `TC_PERMISSION` 
+to see the relationships. +
+All *IT test suites are designed to be idempotent, 
+so after examining the connections +
+you should run the tests to the end, to restore the original state. 
+
+
+=== adminManagerUserTests
+
+This test creates (and deletes) a single permission between a manager and a regular user.
+
+
+=== managerUserDeviceTests
+
+	. `manager` baseline – authenticated as `manager`, asserts 0 users and 0 devices.
+	. `admin` hand-over (prerequisite) +
+	   a Traccar `manager` can only link entities he already has access to, +
+	   so he can't grant himself the `admin`-created users/devices. +
+
+The `admin` creates
+
+// avoid: list item index: expected 1, got 3
+[start=3] 
+	. `manager` permission to `managedUserId` for `hide` and `seek`
+	. `manager` permission to `deviceId` for `runnerDevice, chaser1Device, chaser2Device`
+
+Authenticated `manager` 
+
+[start=5]
+	. asserts he now manages `{hide, seek}` and sees the 3 player devices, +
+	   then links:
+	. `hide` permission to `runnerDevice` (one device)
+	. `seek` permission to `chaser1Device, chaser2Device` (two devices)
+
+log in as hide and seek
+
+[start=8]
+	. Verification – `GET /devices` returns exactly 1 resp. 2 devices.
+
+Cleanup
+
+[start=9]
+	. `manager` deletes the user:device links +
+	   admin deletes the `manager` links, and asserts the `manager` manages nobody again 
+
+Small private helpers (userPermission, devicePermission) for readability.  +
+Run it with the Traccar server up via 
+
+	./mvnw -pl bm-traccar/traccar-api-client verify -Dit.test=PermissionsApiIT 
+
+
+== Implicit Permission Creation
+
+Setting up a scenario as demonstrated in the `managerUserDeviceTests` test is quite cumbersome. +
+Implicitly, we have already used an alternative approach in the `managerUserDeviceTests` test and elsewhere. +
+The main idea is to create users and devices while authenticated as the target user, +
+so _they automatically belong to that user_. 
+
+An admin can create a manager, and then switch authentication to that manager. +
+The manager can create limited users (`userLimit, deviceLimit`) and manage permissions for these users.
+
+A regular User an only access assigned devices. +
+He cannot create users or devices nor manage permissions
    
-and Device Ownership and Creation Rights:
 
-1. **Device Ownership:** When a user creates a device, it automatically belongs to that user
+=== Switching Authentication
 
-2. **Device Creation Rights:** 
-   - Regular users (deviceLimit = 0): CANNOT create devices
-   - Managers (deviceLimit != 0): CAN create devices up to their limit
-   - Administrators: Can create unlimited devices
-
-3. **Permission Limitations:** Regular admins CANNOT assign their own devices to other users via permissions
-
-
-==== Summary
-
-**Traccar's REST API does NOT support creating user-to-user management permissions** 
-(the relationship that appears in the `TC_USER_USER` table when a manager manages a regular user).
-
-While the **Traccar web UI** allows clicking "Connections" to add regular users to a manager's managed users list, 
-**the REST API endpoint `/permissions` POST rejects this operation** with:
-
-```
-400 Bad Request: "java.lang.IllegalArgumentException: Invalid permission"
-```
-
-The API documentation lists user-to-user management as a valid permission combination:
-```
-userId  →  managedUserId
-```
-
-
-==== Root Cause
-
-The issue originates from `org.traccar.model.Permission.<init>(Permission.java:56)` in the Traccar server. The Permission validation logic appears to:
-
-1. Accept device permissions: `userId` + `deviceId`
-2. Accept group permissions: `userId` + `groupId`
-3. Accept geofence permissions: `userId` + `geofenceId`
-4. **REJECT** user-management permissions: `userId` + `managedUserId`
-
-This is despite the API documentation suggesting it should be supported.
-
-1. Regular users (deviceLimit = 0 or null) CANNOT create devices
-2. Regular admins CANNOT assign their own devices to other users via permissions
-3. When a user creates a device, it automatically belongs to that user
-
-Solution +
-
-1. Create the new user as admin
-2. Grant the user permission to create devices by setting deviceLimit (make them a "manager")
-3. Switch authentication to the new user
-4. Create devices while authenticated as that user → devices automatically belong to them
-5. Restore original authentication
-
-
-==== Correct Pattern
+*Switching Authentication* pattern is described in the
+xref:authentication.adoc#_switching_authentication[Authentication API]. +
+For our use case:
 
 ```java
 // 1. Create user (as admin)
@@ -135,107 +262,20 @@ Device device = api.getDevicesApi().createDevice(device);
 api.setBasicAuth(originalUser, originalPassword);
 ```
 
+=== Temporary Authentication
 
-==== permissions-groups
+Meanwhile we have added the convenient *Temporary Authentication* to the 
+xref:authentication.adoc#_temporary_authentication[Authentication API], +
+which allows a user to create a temporary token for another user. +
+For example, executing an action as a manager while authenticated as an admin:
 
-www.traccar.org/permissions-groups/
+	api.runAs(manager, () -> {
+	    usersApi.createUserWithCredentials("player1", "playerPass", "player1@example.com");
+	});
 
-Administrators and managers can control permissions for their users
-from the Users menu in the settings.
-It is accessible from the Connections menu option in the users list.
-
-Almost all entities in Traccar have associated permissions and can be linked to user accounts. 
-It applies not only to devices, but also things like geofences, notifications etc.
-
-For example, if a geofence is linked to a group,
-it means that the geofence events will be generated for all devices in the group and subgroups.
-
-  => SY: send geofence event: "Player1 arrived at station 23"
-         to all users/devices ?
+The original admin authentication is automatically restored after the lambda execution. 
 
 
-==== Link an Object to another Object
-
-https://www.traccar.org/api-reference/#tag/Permissions/paths/~1permissions/post
-
-    Authorizations:
-    BasicAuthApiKey
-    Request Body schema: application/json
-    required
-    userId  
-    User id, can be only first parameter
-    
-    deviceId    
-    integer <int64>
-    Device id, can be first parameter or second only in combination with userId
-    
-    groupId 
-    integer <int64>
-    Group id, can be first parameter or second only in combination with userId
-    
-    geofenceId  
-    integer <int64>
-    Geofence id, can be second parameter only
-    
-    notificationId  
-    integer <int64>
-    Notification id, can be second parameter only
-    
-    calendarId  
-    integer <int64>
-    Calendar id, can be second parameter only and only in combination with userId
-    
-    attributeId 
-    integer <int64>
-    Computed attribute id, can be second parameter only
-    
-    driverId    
-    integer <int64>
-    Driver id, can be second parameter only
-    
-    managedUserId   
-    integer <int64>
-    User id, can be second parameter only and only in combination with userId
-    
-    commandId   
-    integer <int64>
-    Saved command id, can be second parameter only
 
 
-==== Link Combinations
-
-    userId       deviceId
-    userId       groupId
-
-    userId      managedUserId
-
-    userId      calendarId
-
-    userId      geofenceId
-    deviceId    geofenceId
-    groupId     geofenceId
-
-    userId      notificationId
-    deviceId    notificationId
-    groupId     notificationId
-
-    userId      attributeId
-    deviceId    attributeId
-    groupId     attributeId
-
-    userId      driverId
-    deviceId    driverId
-    groupId     driverId
-
-    userId      commandId
-    deviceId    commandId
-    groupId     commandId
-
-Administrators and managers can control permissions for their users from the Users menu in the settings. 
-It is accessible from the Connections menu option in the users list.
-
-When an object is shared between several users, they have full access to it, including the ability to delete it. 
-If you want to avoid it, you can duplicate instances so that each user has their own object. 
-Duplicating a device with the same unique id is not possible, 
-so Traccar provides a special device readonly user setting to restrict users for modifying devices.
 

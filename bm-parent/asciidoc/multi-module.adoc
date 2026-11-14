@@ -68,14 +68,14 @@ acts as the BOM (bill of materials) for all sub-modules.
 The repository follows a **Maven multi-module** structure with a clear three-tier hierarchy:
 
 ```
-	bm (bm-sim)                           — Super POM / root aggregate
+	bm                                    — Super POM / root aggregate
 	├── bm-parent      — Shared parameters, dependency management, build config
 	├── bm-tracker                        — GPS tracker clients
 	│   └── gps-osmand-tracker            — OsmAnd GPS tracker integration
 	└── bm-traccar                        — Traccar server client modules
 	    ├── traccar-openapitools-client   — OpenAPI-generated Traccar REST client
 	    ├── traccar-api-client            — Higher-level Traccar API client
-	    └── traccar-realtime-client       — Realtime (streaming) Traccar client
+	    └── traccar-realtime-controller       — Realtime (streaming) Traccar client
 ```
 
 In 'development' mode ör if you simply want to build the whole project, +

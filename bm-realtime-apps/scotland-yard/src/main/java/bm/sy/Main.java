@@ -35,7 +35,7 @@ import org.springframework.core.env.Environment;
  * traccar-realtime-service}) is a Spring Boot application. This class boots that Spring context
  * (without a web server), hands the scenario settings from the Spring {@link Environment} (i.e.
  * {@code application.properties}, system properties, command line) to the {@link ScotlandYard}
- * scenario, executes it with the {@link ScenarioRunner} and finally closes the context.
+ * scenario, executes it with the {@link ScenarioRunner} and {@code finally} closes the context.
  *
  * <p>Properties (see {@code src/main/resources/application.properties}):
  *

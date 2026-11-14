@@ -100,7 +100,7 @@ Strictly due to the physical laws of motion, inertia and mass!
 === Track Recording
 
 As described in the
-xref:../../bm-traccar/traccar-realtime-client/integrated-dev-cycle.adoc#_integrated_tracker_development[Integrated Tracker Development]
+xref:../../bm-traccar/traccar-realtime-controller/integrated-dev-cycle.adoc#_integrated_tracker_development[Integrated Tracker Development]
 we still need to create features for the `gps-tracker`:
 
 - [ ] time / distance intervals

@@ -437,7 +437,7 @@ curl -XPUT -H "Content-Type: application/json" --data "@daisy.json" http://0.0.0
 
 === grab JSESSIONID 
 
-    wscat -c ws://localhost:80/api/socket -H "Cookie: JSESSIONID=node014ro3l06ueuxuvmvrcbykfbqp12.node0"
+    wscat -c ws://localhost:80/api/socket -H "Cookie: JSESSIONID=<redacted>"
 
     Connected (press CTRL+C to quit)
     < {"positions":[]}

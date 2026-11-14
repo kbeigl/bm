@@ -100,11 +100,11 @@ Create a device, if the quickstart requires one.
 
 First make the jar executable:
 
-    $ chmod 777 traccar-realtime-client-6.12.2-1.1.20-RC.jar
+    $ chmod 777 traccar-realtime-controller-6.12.2-1.1.20-RC.jar
     
 Then execute the jar:
 
-    $ java -jar traccar-realtime-client-6.12.2-1.1.20-RC.jar
+    $ java -jar traccar-realtime-controller-6.12.2-1.1.20-RC.jar
 
 Note that some clients remain running until manually shutdown gracefully with `Ctrl+C`.
 
@@ -144,9 +144,9 @@ https://github.com/kbeigl/bm/releases[Releases] section.
 
 == `-realtime-client`
 
-include::../bm-traccar/traccar-realtime-client/traccar-realtime-client-qs.adoc[lines=5..6]
+include::../bm-traccar/traccar-realtime-controller/traccar-realtime-controller-qs.adoc[lines=5..6]
 
-xref:../bm-traccar/traccar-realtime-client/traccar-realtime-client-qs.adoc[read on ...]
+xref:../bm-traccar/traccar-realtime-controller/traccar-realtime-controller-qs.adoc[read on ...]
 
 
 == `-realtime-service`

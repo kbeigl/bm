@@ -81,6 +81,39 @@ https://github.com/kbeigl/bm/actions[latest builds on GitHub].
 ====
 
 
+=== `full-build.yml`
+
+This workflow runs the complete build _including_ Integration Tests
+against a Traccar server in a Docker container (started and stopped by the `docker-maven-plugin`).
+Documentation generation is skipped and no artifacts are installed or uploaded.
+
+It is not triggered automatically, because it takes longer than the regular build.
+
+==== run on GitHub
+
+. Open https://github.com/kbeigl/bm/actions[Actions] and select the `Full Build` workflow.
+. Click `Run workflow`, choose the branch and confirm.
+
+or with the GitHub CLI
+
+    gh workflow run full-build.yml --ref <branch>
+
+==== run locally
+
+Docker must be installed and running. From the repository root execute
+
+[source,bash]
+----
+./mvnw -B -ntp verify \
+  -Dintegration.tests.skip=false \
+  -Ddocker.skip.tests=false \
+  -Dopenapi.skip=false \
+  -Dasciidoc.process.skip=true
+----
+
+This is exactly the command used by the workflow.
+
+
 === releases
 
 A GitHub release is essentially just a Git tag with some release notes and attached binary files (called "assets").
@@ -93,7 +126,7 @@ Also a good architecture provides individual modules for different layers,
 which can be released and used independently.
 
 For example the `traccar-openapitools-client` can be used independently in any Java project, 
-without the need to use the `traccar-api-client` or `traccar-realtime-client` and
+without the need to use the `traccar-api-client` or `traccar-realtime-controller` and
 without any strings attached to the rest of this project.
 
 The `release.yml` workflow will perform the following steps:

@@ -56,7 +56,7 @@ public class SessionApiIT extends BaseIntegrationTest {
   @Test
   public void createSessionGetJsessionId() {
     String jSessionId = api.getSessionApi().createSessionGetJsessionId(userMail, userPassword);
-    logger.info("received JSESSIONID: {}", jSessionId);
+    logger.info("Created a session cookie");
     assertEquals(true, jSessionId != null);
   }
 
@@ -88,14 +88,12 @@ public class SessionApiIT extends BaseIntegrationTest {
   //  @Test
   //  public void getJsessionIdForSuperUser() {
   //    String jSessionId = api.getSessionApi().getSessionGetJsessionId(virtualAdmin);
-  //    logger.info("received JSESSIONID: {}", jSessionId);
   //    assertEquals(true, jSessionId != null);
   //  }
 
   // @Test
   //  public void createGetDeleteSuperUserSession() {
   //	String jSessionId = api.getSessionApi().createSessionGetJsessionId(virtualAdmin);
-  //	logger.debug("received JSESSIONID: {}", jSessionId);
   //	assertEquals(true, jSessionId != null);
   //	api.getSessionApi().deleteSession();
   //	logger.debug("deleted session for super user");

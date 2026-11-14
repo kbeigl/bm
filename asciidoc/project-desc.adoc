@@ -13,7 +13,7 @@ and tools for
 
       branch  /bm-tracker                   /bm-traccar
       . 
-      [gps-osmand-tracker]                     [traccar-realtime-client]
+      [gps-osmand-tracker]                     [traccar-realtime-controller]
         TrackerOsmAnd                              RealTimeClient 
             │ .send()                                      │ live updates 
             ▼                                              ▼
@@ -28,7 +28,7 @@ and tools for
         Traccar Server                                                │
         stores position                   ▲                           ▼
         and sends updates                 |                WebSocketRoute (Camel CBR)
-        to [traccar-realtime-client] -----+                 │             <Entity> Processors
+        to [traccar-realtime-controller] -----+                 │             <Entity> Processors
                                                             ├─ devices   →   DeviceProcessor
                                                             └─ positions → PositionProcessor
             ▲                                                       │              :    
@@ -52,7 +52,7 @@ xref:releases.adoc[version history]
 
 === milestones
 
-The `v1.1.x` prototyping of the two branches `/bm-tracker` and `/bm-traccar` is concluded with the `traccar-realtime-client`.
+The `v1.1.x` prototyping of the two branches `/bm-tracker` and `/bm-traccar` is concluded with the `traccar-realtime-controller`.
 As a proof of concept we have implemented the full flow of data from the trackers to the server to the Real Time Client,
 including the setup of a scenario on the server.
 
@@ -60,8 +60,8 @@ These ground layers of the ROAF are now in place and we can start building on to
 Or they can be used as a solid basis for your own projects. 
 
 Make sure to execute the 
-xref:./bm-traccar/traccar-realtime-client/traccar-realtime-client-qs.adoc[Quickstart]
-of the `traccar-realtime-client` to setup your development environment.
+xref:./bm-traccar/traccar-realtime-controller/traccar-realtime-controller-qs.adoc[Quickstart]
+of the `traccar-realtime-controller` to setup your development environment.
 
 Then you can go into details and use a blueprint
 xref:./bm-traccar/milestone/bm-traccar-milestone.adoc[here]
@@ -75,8 +75,8 @@ on any of the involved Components with integrated Traccar Server.
 
 For example we can use the Traccar Server Events as a certified (i.e. Third Party) Tracker Event. 
 Therfore you will find integration tests for 
-xref:./bm-traccar/traccar-realtime-client/integrated-dev-cycle.adoc[Tracker development]
-in the `traccar-realtime-client` project
+xref:./bm-traccar/traccar-realtime-controller/integrated-dev-cycle.adoc[Tracker development]
+in the `traccar-realtime-controller` project
 using the Tracker's package names `bm.gps.tracker`. This is a common development cycle and 
 the developer should be aware that the projects, like the Tracker and RealTimeClient
 have to be compiled sequentially, before testing a new Tracker feature in the RealTimeClient project.
@@ -89,12 +89,12 @@ Each project test is running standalone for each Unit.
 For a _full integrated development cycle_ we run the Traccar Server in a Docker container 
 and look into the server state with the Traccar REST API and websocket interface.
 This development is done in the `bm-traccar` branch.
-The `traccar-realtime-client` is an important milestone as it allows 
+The `traccar-realtime-controller` is an important milestone as it allows 
 a _full roundtrip engineering_ in an integrated development cycle.
 
-Therefor the longterm Tracker and Player development happen in the `traccar-realtime-client` project.
+Therefor the longterm Tracker and Player development happen in the `traccar-realtime-controller` project.
 
-xref:./bm-traccar/traccar-realtime-client/integrated-dev-cycle.adoc#_integrated_tracker_development[read about the Integrated Development Cycle]
+xref:./bm-traccar/traccar-realtime-controller/integrated-dev-cycle.adoc#_integrated_tracker_development[read about the Integrated Development Cycle]
 
 
 === quickstarts

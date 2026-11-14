@@ -96,9 +96,21 @@ class SessionImplTest {
 
     ApiException ex =
         assertThrows(ApiException.class, () -> session.getSessionGetJsessionId("token123"));
-    assertEquals("Failed to get session for token: token123", ex.getMessage());
+    assertEquals("Failed to get session for supplied token", ex.getMessage());
     assertEquals(ApiErrorCode.NOT_FOUND, ex.getErrorCode());
     assertEquals(404, ex.getStatusCode());
+  }
+
+  @Test
+  void createSessionGetJsessionId_whenOtherCookiePrecedesSessionCookie_returnsSessionId() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.put(
+        "Set-Cookie", List.of("OTHER=value; Path=/", "JSESSIONID=node0abc=def; Path=/; HttpOnly"));
+    ResponseEntity<User> response = ResponseEntity.ok().headers(headers).body(new User());
+
+    when(sessionApi.sessionPostWithHttpInfo("user@domain.com", "pass")).thenReturn(response);
+
+    assertEquals("node0abc=def", session.createSessionGetJsessionId("user@domain.com", "pass"));
   }
 
   @Test

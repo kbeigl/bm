@@ -62,7 +62,7 @@ Then you can simply start the traccar server from the project folder
 ----
 
 With the server running you can switch the testing modes in 
-`/bm-sim/bm-traccar/pom.xml`
+`/bm/bm-traccar/pom.xml`
     
 [source,xml]
 ----
@@ -107,7 +107,7 @@ before we could insert the user ... TODO
 
 Anyhow you should check the prop file
 
-    /bm-sim/bm-traccar/traccar-api-client/src/main/resources/application.properties
+    /bm/bm-traccar/traccar-api-client/src/main/resources/application.properties
 
 for the configured credentials
 

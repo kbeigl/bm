@@ -13,7 +13,7 @@ Upgrade maven versions with
 
 until you get
 
-    [INFO] --- versions-maven-plugin:2.17.1:display-plugin-updates (default-cli) @ bm-sim ---
+    [INFO] --- versions-maven-plugin:2.17.1:display-plugin-updates (default-cli) @ bm ---
     [INFO] 
     [INFO] All plugins with a version specified are using the latest versions.
     [INFO] All plugins have a version specified.
@@ -194,7 +194,7 @@ The generated `jars` can be used
 Therefor every `vx.y.z` release in the public repo 
 is set to a _light version_ focussed on _building without contributing_:
 
- /bm-sim/bm-parent/pom.xml
+ /bm/bm-parent/pom.xml
                  <docker.skip.tests>true</docker.skip.tests>
             <integration.tests.skip>true</integration.tests.skip>
 
@@ -222,12 +222,12 @@ From the repository root `/bm`, either:
          then run traccar tests:
          
             mvn -pl bm-tracker/gps-osmand-tracker package -DskipTests
-            mvn -pl bm-traccar/0traccar-realtime-client test
+            mvn -pl bm-traccar/0traccar-realtime-controller test
 
-      •  Or run the traccar-realtime-client tests in reactor 
+      •  Or run the traccar-realtime-controller tests in reactor 
       so required modules (including test-jar) are built automatically:
 
-            mvn -pl bm-traccar/traccar-realtime-client -am test
+            mvn -pl bm-traccar/traccar-realtime-controller -am test
                                                        ==== --also-make switch
 
 [NOTE]
