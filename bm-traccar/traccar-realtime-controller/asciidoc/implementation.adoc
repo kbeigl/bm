@@ -292,7 +292,7 @@ This is the authentication and initialization logic in pseudocode:
 
     // then connect to WebSocket with the same credentials and session cookie
     try
-	  liveConnection.loginAndConnect(controllerUser); // via WebSocket
+	  liveConnection.loginWebSocket(controllerUser); // via WebSocket
 
     // store the logged-in user for this session
     this.controllerUser = controllerUser;
@@ -368,13 +368,13 @@ Then we can see `SessionManager` handshake to obtain a sessionId,
 the creation of a `VertxWebsocketEndpoint` 
 and finally the user is logged in the rt controller:
 
- bm.traccar.ws.SessionManager          : Obtained JSESSIONID: node015pugc...4ehrxl88u6sl19.node0
+ bm.traccar.ws.SessionManager          : WebSocket session cookie stored in memory
  o.a.c.c.v.w.VertxWebsocketEndpoint    : Connected to WebSocket on localhost:80
  bm.traccar.rt.RealTimeController      : User logged in: admin
 
 And now the software is running an waiting for server updates:
 
- traccarWebSocketDynamicRoute          : Received Traccar WebSocket update: {"positions":[]}
+ traccar-ws-dynamic-route              : Received Traccar WebSocket update: {"positions":[]}
  traccarWebSocketMessageProcessingRoute:    Process WebSocket raw  message: {"positions":[]}
  traccarWebSocketMessageProcessingRoute:    Process WebSocket json message: { positions=[] }
 

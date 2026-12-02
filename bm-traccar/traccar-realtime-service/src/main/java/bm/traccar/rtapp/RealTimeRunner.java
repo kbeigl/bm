@@ -66,7 +66,7 @@ public class RealTimeRunner implements ApplicationRunner {
   public void run(ApplicationArguments args) throws Exception {
     logger.debug("RealTimeRunner started with arguments: {}", args.getOptionNames());
 
-    logger.info(email, password, host);
+    logger.info("Starting realtime login for configured Traccar host '{}'", host);
     // what about the host here? should be set ..
     loginRealTimeAccountAtTraccar(email, password);
 

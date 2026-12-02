@@ -22,7 +22,7 @@ sequenceDiagram
     RUN->>CTR: loginAndInitialize(user)
     CTR->>API: setBasicAuth(user)
     CTR->>TRC: GET /users, GET /devices (initial entities)
-    CTR->>WSR: loginAndConnect(user)
+    CTR->>WSR: loginWebSocket(user)
     WSR->>TRC: POST /api/session (email, password)
     TRC-->>WSR: Set-Cookie: JSESSIONID
     WSR->>TRC: connect ws /api/socket (JSESSIONID)

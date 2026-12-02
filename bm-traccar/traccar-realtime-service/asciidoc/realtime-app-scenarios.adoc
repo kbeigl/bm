@@ -321,7 +321,7 @@ the interactions between the components during the execution of a scenario.
 - Spring startup: +
   `RealTimeRunner → setBasicAuth → GET /session` +
   `→ RealTimeController.loginAndInitialize → entity load` +
-  `→ WebSocketRoute.loginAndConnect → POST /api/session → JSESSIONID → WebSocket connect`
+  `→ WebSocketRoute.loginWebSocket → POST /api/session → JSESSIONID → WebSocket connect`
  
 - `executeScenario()`
         

@@ -82,10 +82,7 @@ public class ApiService implements Api {
    * Return which authentication is currently active. Since traccar accepts only one authentication,
    * either ApiKey.BearerToken or BasicAuth will be set.
    *
-   * <p>Currently used for testing and logging purposes. Could be refined for better usage in
-   * scenario code.
-   *
-   * <p>Caution: The BasicAuth password is returned in plain text. Use with care!
+   * <p>This method is safe to use in logs; it never returns authentication secrets.
    */
   @Override
   public String getAuthentication() {
@@ -96,7 +93,7 @@ public class ApiService implements Api {
     String username = basicAuth != null ? basicAuth.getUsername() : null;
     String password = basicAuth != null ? basicAuth.getPassword() : null;
 
-    if (bearerToken != null) return "ApiKey.BearerToken=" + bearerToken;
+    if (bearerToken != null) return "ApiKey.BearerToken=*****";
     if (username != null || password != null) return "BasicAuth=" + username + "/ *****";
     // dont reveal password
     return null;

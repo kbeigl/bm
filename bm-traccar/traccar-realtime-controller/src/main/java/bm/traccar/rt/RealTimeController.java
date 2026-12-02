@@ -70,35 +70,25 @@ public class RealTimeController { // actually more of an authorized Observer !
    *
    * @return true if initialization was successful, false otherwise.
    */
-  public boolean loginAndInitialize(User controllerUser) throws Exception {
-
+  public synchronized boolean loginAndInitialize(User requestedUser) {
+    shutdown();
     try {
-      api.setBasicAuth(controllerUser.getEmail(), controllerUser.getPassword());
-      this.controllerUser = api.getSessionApi().getSessionUser();
+      api.setBasicAuth(requestedUser.getEmail(), requestedUser.getPassword());
+      User authenticatedUser = api.getSessionApi().getSessionUser();
       // Traccar never returns the password
-      this.controllerUser.setPassword(controllerUser.getPassword());
+      authenticatedUser.setPassword(requestedUser.getPassword());
       // now the controllerUser can be used for all internal API calls and WebSocket login
-      logger.info("Login successful for user: {}", this.controllerUser.getEmail());
-
-      loadInitialServerEntities(); // via API
-
-    } catch (ApiException e) {
-      // if login fails, controller user is cleared
-      this.controllerUser = null;
-      logger.error("Login failed: {}", e.getMessage());
-      return false;
-    }
-
-    // connect WebSocket with credentials and session cookie
-    try {
-      liveConnection.loginWebSocket(controllerUser);
+      loadInitialServerEntities(authenticatedUser);
+      liveConnection.loginWebSocket(authenticatedUser);
+      this.controllerUser = authenticatedUser;
+      logger.info("Realtime login initialized for user: {}", authenticatedUser.getEmail());
+      return true;
     } catch (Exception e) {
-      logger.error("WebSocket connection failed: {}", e.getMessage());
+      shutdown();
+      api.setBasicAuth(null, null);
+      logger.warn("Realtime initialization failed: {}", e.getClass().getSimpleName());
       return false;
     }
-
-    logger.info("User logged in: {}", getControllerUser().map(User::getName).orElse("N/A"));
-    return true;
   }
 
   /**
@@ -108,9 +98,9 @@ public class RealTimeController { // actually more of an authorized Observer !
    *
    * @throws ApiException
    */
-  private void loadInitialServerEntities() throws ApiException {
+  private void loadInitialServerEntities(User user) throws ApiException {
     // always execute api calls with the controllerUser credentials
-    api.setBasicAuth(controllerUser.getEmail(), controllerUser.getPassword());
+    api.setBasicAuth(user.getEmail(), user.getPassword());
 
     List<User> initialUsers = new ArrayList<>();
     // following line should verify that credentials are correct ..
@@ -141,22 +131,16 @@ public class RealTimeController { // actually more of an authorized Observer !
    * @param user the user to switch to (email and password must be set)
    * @return true if the new session was initialized successfully, false otherwise.
    */
-  public boolean switchAndInitialize(User user) throws Exception {
+  public synchronized boolean switchAndInitialize(User user) {
     logger.info("Switching realtime session to user: {}", user.getEmail());
-    shutdown();
     return loginAndInitialize(user);
   }
 
-  public void shutdown() {
+  public synchronized void shutdown() {
     try {
-      String wsRouteId = "traccarWebSocketDynamicRoute";
-      if (liveConnection.getContext().getRouteController().getRouteStatus(wsRouteId) != null) {
-        liveConnection.getContext().getRouteController().stopRoute(wsRouteId);
-        liveConnection.getContext().removeRoute(wsRouteId);
-        logger.info("Stopped and removed WebSocket route: {}", wsRouteId);
-      }
+      liveConnection.stopWebSocket();
     } catch (Exception e) {
-      logger.error("Error during shutdown of WebSocket route: ", e);
+      logger.warn("Error stopping WebSocket route: {}", e.getClass().getSimpleName());
     }
     this.controllerUser = null;
     stateManager.clear();

@@ -239,7 +239,7 @@ String auth = api.getAuthentication();
 logger.info("Currently authenticated as: {}", auth);
 
 // Returns one of:
-// - "ApiKey.BearerToken=<token>" for Bearer Token
+// - "ApiKey.BearerToken=*****" for Bearer Token
 // - "BasicAuth=<email>/ *****" for Basic Auth
 // - null if no authentication is set
 

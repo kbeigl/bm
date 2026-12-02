@@ -192,7 +192,7 @@ public class PermissionsApiIT extends BaseScenarioTest {
     api.setBasicAuth(scenario.admin.getEmail(), scenario.admin.getPassword());
     usersApi
         .getUsers(null, null, null, null)
-        .forEach(u -> logger.info("User: {} {} {}", u.getEmail(), u.getId(), u.getPassword()));
+        .forEach(u -> logger.info("User: {} {}", u.getEmail(), u.getId()));
 
     Permission permission = new Permission();
     permission.setUserId(scenario.manager.getId());
