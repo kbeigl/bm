@@ -54,6 +54,9 @@ public class ScotlandYard extends Scenario {
   public static final int DEFAULT_ROUNDS = 22;
   public static final long DEFAULT_ROUND_MILLIS = 100;
 
+  /** Password of all users created by the scenario. */
+  public static final String PLAYER_PASSWORD = GameSetup.PLAYER_PASSWORD;
+
   public static final String PREFIX = GameSetup.PREFIX;
   public static final String MISTER_X = GameSetup.MISTER_X;
   public static final String DETECTIVES = GameSetup.DETECTIVES;
