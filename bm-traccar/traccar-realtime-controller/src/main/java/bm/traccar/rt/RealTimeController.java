@@ -81,7 +81,7 @@ public class RealTimeController { // actually more of an authorized Observer !
       logger.info("Login successful for user: {}", this.controllerUser.getEmail());
 
       loadInitialServerEntities(); // via API
-      
+
     } catch (ApiException e) {
       // if login fails, controller user is cleared
       this.controllerUser = null;
@@ -109,8 +109,8 @@ public class RealTimeController { // actually more of an authorized Observer !
    * @throws ApiException
    */
   private void loadInitialServerEntities() throws ApiException {
-	  // always execute api calls with the controllerUser credentials
-      api.setBasicAuth(controllerUser.getEmail(), controllerUser.getPassword());
+    // always execute api calls with the controllerUser credentials
+    api.setBasicAuth(controllerUser.getEmail(), controllerUser.getPassword());
 
     List<User> initialUsers = new ArrayList<>();
     // following line should verify that credentials are correct ..
