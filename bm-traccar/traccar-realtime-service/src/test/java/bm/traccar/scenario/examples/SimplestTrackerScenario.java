@@ -16,21 +16,17 @@
  */
 package bm.traccar.scenario.examples;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import bm.gps.MessageOsmand;
-import bm.gps.player.PlayerOsmAnd;
 import bm.gps.tracker.TrackerOsmAnd;
 import bm.traccar.generated.model.dto.Device;
 import bm.traccar.generated.model.dto.Position;
 import bm.traccar.generated.model.dto.User;
 import bm.traccar.rt.RealTimeController;
 import bm.traccar.scenario.Scenario;
-import java.io.File;
-import java.net.URL;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -68,7 +64,7 @@ public class SimplestTrackerScenario extends Scenario {
   @Override
   public void initScenario() throws Exception {
 
-    User realtimeAdmin = context.getRealtimeUser();
+    User realtimeAdmin = realtimeContext.getRealtimeUser();
     logger.info(
         "realtimeAdmin: {} / {} / {}",
         realtimeAdmin.getId(),
@@ -76,19 +72,21 @@ public class SimplestTrackerScenario extends Scenario {
         realtimeAdmin.getEmail());
 
     // evaluate Optional as return value, questionable
-    Optional<User> controllerUser = context.getRealTimeController().getCurrentUser();
+    Optional<User> controllerUser = realtimeContext.getRealTimeController().getControllerUser();
     assertTrue(controllerUser.isPresent());
     assertEquals(realtimeAdmin, controllerUser.get());
 
     // ----------------------------------------------------
 
-    logger.info("Creating test device as {}", context.getApi().getAuthentication());
+    logger.info("Creating test device as {}", realtimeContext.getApi().getAuthentication());
     testDevice =
-        context.getService().createDeviceWithTracker("test-device", "test-uniqueid", "test-model");
+        realtimeContext
+            .getService()
+            .createDeviceWithTracker("test-device", "test-uniqueid", "test-model");
 
     assertNotNull(testDevice);
     assertEquals("test-device", testDevice.getName());
-    assertTrue(context.getService().hasTracker("test-uniqueid"));
+    assertTrue(realtimeContext.getService().hasTracker("test-uniqueid"));
 
     resourcesFromCode.add(testDevice);
     logger.info("Created test device: {} (id={})", testDevice.getName(), testDevice.getId());
@@ -100,7 +98,7 @@ public class SimplestTrackerScenario extends Scenario {
   public void runScenario() throws Exception {
 
     // get tracker of testDevice
-    if (!context.getService().hasTracker(testDevice.getUniqueId())) {
+    if (!realtimeContext.getService().hasTracker(testDevice.getUniqueId())) {
       throw new IllegalStateException(
           "Tracker for device "
               + testDevice.getName()
@@ -110,7 +108,7 @@ public class SimplestTrackerScenario extends Scenario {
     }
 
     TrackerOsmAnd testTracker =
-        context.getTrackerRegistration().lookupTracker(testDevice.getUniqueId());
+        realtimeContext.getTrackerRegistration().lookupTracker(testDevice.getUniqueId());
 
     // Send a position
     MessageOsmand msg =
@@ -126,7 +124,7 @@ public class SimplestTrackerScenario extends Scenario {
             .withZone(ZoneId.systemDefault())
             .format(Instant.ofEpochSecond(msg.timestamp())));
 
-    RealTimeController controller = context.getRealTimeController();
+    RealTimeController controller = realtimeContext.getRealTimeController();
     controller.awaitPositionForDevice(testDevice.getUniqueId(), 10000);
 
     Optional<Position> lastPosition =
@@ -138,29 +136,29 @@ public class SimplestTrackerScenario extends Scenario {
     assertNotNull(lastPosition);
   }
 
-  /* snatched from BaseGpsPlayerIT.java */
-  protected PlayerOsmAnd createPlayer(TrackerOsmAnd tracker, String resourcePath) {
-    assertThat(tracker).as("tracker must be available").isNotNull();
-    File gpxFile = getResourceFile(resourcePath);
-    assertThat(gpxFile).exists();
-
-    PlayerOsmAnd player = new PlayerOsmAnd();
-    player.setTracker(tracker);
-    player.load(gpxFile);
-    assertThat(player.getTrack())
-        .as("Parsed messages should not be empty for resource '%s'", resourcePath)
-        .isNotEmpty();
-
-    return player;
-  }
-
-  protected File getResourceFile(String resourcePath) {
-    URL resource = getClass().getClassLoader().getResource(resourcePath);
-    assertThat(resource)
-        .as("Resource '%s' should exist in test classpath", resourcePath)
-        .isNotNull();
-    return new File(resource.getFile());
-  }
+  // snatched from BaseGpsPlayerIT:
+  //  protected PlayerOsmAnd createPlayer(TrackerOsmAnd tracker, String resourcePath) {
+  //    assertThat(tracker).as("tracker must be available").isNotNull();
+  //    File gpxFile = getResourceFile(resourcePath);
+  //    assertThat(gpxFile).exists();
+  //
+  //    PlayerOsmAnd player = new PlayerOsmAnd();
+  //    player.setTracker(tracker);
+  //    player.load(gpxFile);
+  //    assertThat(player.getTrack())
+  //        .as("Parsed messages should not be empty for resource '%s'", resourcePath)
+  //        .isNotEmpty();
+  //
+  //    return player;
+  //  }
+  //
+  //  protected File getResourceFile(String resourcePath) {
+  //    URL resource = getClass().getClassLoader().getResource(resourcePath);
+  //    assertThat(resource)
+  //        .as("Resource '%s' should exist in test classpath", resourcePath)
+  //        .isNotNull();
+  //    return new File(resource.getFile());
+  //  }
 
   @Override
   public void shutdownScenario() throws Exception {
@@ -176,7 +174,7 @@ public class SimplestTrackerScenario extends Scenario {
     // Clean up in reverse order
     if (testDevice != null) {
       // Use the RealTimeService from context to delete device and tracker
-      context.getService().deleteDeviceWithTracker(testDevice.getId());
+      realtimeContext.getService().deleteDeviceWithTracker(testDevice.getId());
       logger.info("Deleted test device and tracker: {}", testDevice.getName());
     }
 

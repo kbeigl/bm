@@ -29,10 +29,11 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class RealTimeRunner implements ApplicationRunner {
+  private final RealTimeService realTimeService;
+
   private static final Logger logger = LoggerFactory.getLogger(RealTimeRunner.class);
 
   private final RealTimeController controller;
-  //  private final Environment environment;
   private final ConfigurableApplicationContext applicationContext;
   private final RealTimeContext context;
 
@@ -52,47 +53,66 @@ public class RealTimeRunner implements ApplicationRunner {
 
   RealTimeRunner(
       RealTimeController controller,
-      // Environment environment,
       ConfigurableApplicationContext applicationContext,
-      RealTimeContext context) {
+      RealTimeContext context,
+      RealTimeService realTimeService) {
     this.controller = controller;
-    // this.environment = environment;
     this.applicationContext = applicationContext;
     this.context = context;
+    this.realTimeService = realTimeService;
   }
 
   @Override
   public void run(ApplicationArguments args) throws Exception {
     logger.debug("RealTimeRunner started with arguments: {}", args.getOptionNames());
 
-    loginRealTimeAccount();
+    logger.info(email, password, host);
+    // what about the host here? should be set ..
+    loginRealTimeAccountAtTraccar(email, password);
 
     logger.info("RealTimeService running ...");
   }
 
+  // wrong approach: we need to login with the admin user (created in
+  // BaseRealTimeAppTest.Initializer)
+  // and use the returned User object to set the RealTimeContext's realtimeUser.
+  // Otherwise we have a mismatch between the user created in the server and the user used in the
+  // RealTimeService.
+  // realtimeAccount = new User();
+  // realtimeAccount.setName(name);
+  // realtimeAccount.setPassword(password);
+  // realtimeAccount.setEmail(email);
+
   /**
-   * The RealTimeService can only run if the admin user is successfully logged in! This user is
-   * authorized for all actions in the scenario. For the time being the complete app is designed to
-   * run with a single user.
+   * The RealTimeService can only run with an existing Traccar user account!
    *
-   * <p>Logs in the RealTimeController with the provided admin credentials. If login fails,
+   * <p>In a first authentication step, the RealTimeService logs in with the provided credentials
+   * and retrieves the User object from Traccar. This Traccar user provides the necessary
+   * permissions and context for all actions in the scenario.
+   *
+   * <p>For the time being the complete app is designed to run with a single user.
+   *
+   * <p>Logs the RealTimeController into Traccar with the provided credentials. If login fails,
    * initiates a graceful shutdown of the application.
    *
    * @throws Exception if an error occurs during login
    */
-  private void loginRealTimeAccount() throws Exception {
-    realtimeAccount = new User();
-    realtimeAccount.setName(name);
+  private void loginRealTimeAccountAtTraccar(String email, String password) throws Exception {
+
+    context.getApi().setBasicAuth(email, password);
+    // retrieve the existing User object from the Traccar server
+    realtimeAccount = context.getApi().getSessionApi().getSessionUser();
+    // Traccar never returns the password, keep it for subsequent REST calls
     realtimeAccount.setPassword(password);
-    realtimeAccount.setEmail(email);
+
     logger.info(
         "Login RealTimeController for '{}' to traccar server '{}` ...",
         realtimeAccount.getEmail(),
         host);
     boolean success = controller.loginAndInitialize(realtimeAccount);
     if (success) {
-      logger.info("RealTimeController started and logged in successfully.");
-      User loggedIn = controller.getCurrentUser().orElse(realtimeAccount);
+      User loggedIn = controller.getControllerUser().orElse(realtimeAccount);
+      logger.info("RTController started and logged {} in successfully.", loggedIn.getEmail());
       context.setRealtimeUser(loggedIn);
     } else {
       logger.error(

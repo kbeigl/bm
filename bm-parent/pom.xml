@@ -23,8 +23,8 @@
 
     <parent>
         <groupId>bm</groupId>
-        <artifactId>bm-sim</artifactId>
-        <version>1.2.0-RC</version>
+        <artifactId>bm</artifactId>
+        <version>1.2.0</version>
     </parent>
 
     <artifactId>bm-parent</artifactId>
@@ -43,15 +43,17 @@
         <!-- simplify build on github and user clones-->
         <openapi.skip>true</openapi.skip>
         <!-- dev mode: mvn docker:run with JUnit for ITs -->
-        <integration.tests.skip>true</integration.tests.skip>
+        <integration.tests.skip>false</integration.tests.skip>
         <!-- dev mode: save time on bm-docs project -->
         <asciidoc.process.skip>false</asciidoc.process.skip>
         <maven.javadoc.skip>true</maven.javadoc.skip>
-        <!-- classpath reference: every test module carries logback-test.xml in
-             src/test/resources. Works in Maven AND in IDE JUnit runs, where
-             ${maven.multiModuleProjectDirectory} is not available and would
-             resolve to /logback-test.xml (FileNotFoundException). -->
-        <test.logback.configuration.file>classpath:logback-test.xml</test.logback.configuration.file>
+        <!-- single test logging configuration for the complete build:
+             ${maven.multiModuleProjectDirectory}/logback-test.xml is copied into
+             every module's test classpath (see testResources below). Logback and
+             Spring Boot pick up logback-test.xml from the classpath automatically,
+             so no -Dlogging.config is needed (and IDE JUnit runs never fail on it).
+             The directory is resolved via the root .mvn folder by mvnw and m2e. -->
+        <test.logback.configuration.dir>${maven.multiModuleProjectDirectory}</test.logback.configuration.dir>
         
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
@@ -63,7 +65,7 @@
 
         <!-- prefer LTS versions -New LTS release 4.22.2 -->
         <camel-version>4.22.2</camel-version>
-        <spring-boot-version>4.2.0-RC1</spring-boot-version>
+        <spring-boot-version>4.2.0-RC2</spring-boot-version>
         <spring-boot-maven-plugin-version>${spring-boot-version}</spring-boot-maven-plugin-version>
         <hawtio-version>5.3.0</hawtio-version>
         <!-- GeoTools / JTS keep both in sync -->
@@ -185,6 +187,19 @@
     </dependencies>
 
     <build>
+        <testResources>
+            <!-- keep the default -->
+            <testResource>
+                <directory>${project.basedir}/src/test/resources</directory>
+            </testResource>
+            <!-- one logback-test.xml for all modules, maintained in the repo root -->
+            <testResource>
+                <directory>${test.logback.configuration.dir}</directory>
+                <includes>
+                    <include>logback-test.xml</include>
+                </includes>
+            </testResource>
+        </testResources>
         <pluginManagement>
             <plugins>
                 <plugin>
@@ -212,7 +227,6 @@
                              inline mocking is actually used. -->
                         <argLine>@{argLine}
                             -Xshare:off
-                            -Dlogging.config=${test.logback.configuration.file}
                             <!-- -Dlogging.pattern.console=${logging.pattern.console}
                                  -Dlogging.pattern.file="${logging.pattern.file}" -->
                         </argLine>
@@ -232,7 +246,7 @@
                                 <skipITs>${integration.tests.skip}</skipITs>
                                 <classesDirectory>
                                     ${project.build.outputDirectory}</classesDirectory>
-                                <argLine>@{argLine} -Xshare:off -Dlogging.config=${test.logback.configuration.file}</argLine>
+                                <argLine>@{argLine} -Xshare:off</argLine>
                             </configuration>
                         </execution>
                     </executions>
@@ -340,6 +354,7 @@
                 <version>${maven-dependency-plugin-version}</version>
                 <executions>
                     <execution>
+                        <?m2e ignore?>
                         <goals>
                             <goal>properties</goal>
                         </goals>

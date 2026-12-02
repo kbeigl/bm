@@ -1,0 +1,69 @@
+
+[mermaid, target="simple-tracker-sequence", title="Sequence of testSimpleTrackerScenario()", theme="base", themeVariables='{"primaryColor":"#bcd6f6"}', align=center]
+....
+sequenceDiagram
+    autonumber
+    participant IT as ScenarioExamplesIT<br>(BaseScenarioTest)
+    participant RUN as RealTimeRunner
+    participant SC as SimplestTracker<br>Scenario
+    participant SVC as RealTimeService
+    participant REG as TrackerRegistration
+    participant TRK as TrackerOsmAnd<br>(simulated device)
+    participant API as Api / ApiService<br>(BasicAuth)
+    participant CTR as RealTimeController
+    participant WSR as WebSocketRoute
+    participant TRC as Traccar GTS<br>(REST | DCS 5055 | WS)
+
+    rect rgb(230, 240, 255)
+    note over RUN, TRC: Spring startup - login realtime account
+    RUN->>API: setBasicAuth(realtime account)
+    RUN->>TRC: GET /session (getSessionUser)
+    TRC-->>RUN: user (password kept locally)
+    RUN->>CTR: loginAndInitialize(user)
+    CTR->>API: setBasicAuth(user)
+    CTR->>TRC: GET /users, GET /devices (initial entities)
+    CTR->>WSR: loginAndConnect(user)
+    WSR->>TRC: POST /api/session (email, password)
+    TRC-->>WSR: Set-Cookie: JSESSIONID
+    WSR->>TRC: connect ws /api/socket (JSESSIONID)
+    CTR-->>RUN: controllerUser = user
+    RUN->>SC: context.setRealtimeUser(user)
+    end
+
+    rect rgb(230, 255, 230)
+    note over IT, TRC: initScenario() - create device with tracker
+    IT->>SC: executeScenario(scenario)
+    SC->>CTR: getControllerUser() == realtimeUser?
+    SC->>SVC: createDeviceWithTracker("test-device", "test-uniqueid", ...)
+    SVC->>TRC: POST /devices (as realtime user)
+    TRC-->>SVC: device
+    SVC->>REG: registerTracker("test-uniqueid")
+    REG->>TRK: new TrackerOsmAnd(uniqueId, osmand.dcs host)
+    note right of TRK: Camel seda/direct routes<br>to the OsmAnd endpoint
+    end
+
+    rect rgb(255, 250, 230)
+    note over SC, TRC: runScenario() - send position, await live update
+    SC->>REG: lookupTracker("test-uniqueid")
+    SC->>TRK: sendMessage(MessageOsmand.now(lat, lon, ...))
+    TRK->>TRC: HTTP OsmAnd message - DCS port 5055<br>(authenticated by uniqueId only)
+    SC->>CTR: awaitPositionForDevice("test-uniqueid", 10s)
+    TRC-->>WSR: ws push: positions[]
+    WSR->>CTR: PositionProcessor - addOrUpdatePosition()
+    CTR-->>SC: latest Position for device
+    SC->>CTR: getLatestPositionForDevice() - assert
+    end
+
+    rect rgb(255, 240, 230)
+    note over SC, TRC: shutdownScenario() - cleanup (always, finally)
+    SC->>SVC: deleteDeviceWithTracker(device.id)
+    SVC->>REG: unregisterTracker("test-uniqueid")
+    REG->>TRK: stop and remove tracker routes
+    SVC->>TRC: DELETE /devices/{id}
+    end
+
+    rect rgb(240, 240, 240)
+    note over IT, TRC: @AfterAll teardown (BaseScenarioTest)
+    IT->>CTR: shutdown() - stop ws route, clear state
+    end
+....

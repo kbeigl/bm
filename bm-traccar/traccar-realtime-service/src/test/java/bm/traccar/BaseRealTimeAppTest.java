@@ -38,9 +38,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
 
-@SpringBootTest(
-    classes = RealTimeApp.class,
-    properties = "logging.config=classpath:logback-test.xml")
+@SpringBootTest(classes = RealTimeApp.class)
 @ContextConfiguration(initializers = {BaseRealTimeAppTest.Initializer.class})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -98,7 +96,6 @@ public abstract class BaseRealTimeAppTest {
         newAdmin.setPassword(adminPassword);
         newAdmin.setEmail(adminEmail);
         newAdmin.setAdministrator(true);
-
         newAdmin.setDeviceLimit(-1);
         newAdmin.setUserLimit(-1);
 
@@ -146,18 +143,13 @@ public abstract class BaseRealTimeAppTest {
   @BeforeAll
   public void setup() throws Exception {
     logger.debug("*** instance setup AFTER Spring context starts ***");
-
     // Use the admin that was created before Spring started
     if (adminCreatedBeforeSpring == null) {
       throw new IllegalStateException(
           "Admin was not created in Initializer. Check logs for errors.");
     }
-
     admin = adminCreatedBeforeSpring;
     logger.info("Using admin created before Spring: {}.{}", admin.getName(), admin.getId());
-
-    // We want to ensure that tests start with authenticated admin
-    api.setBasicAuth(admin.getEmail(), admin.getName());
   }
 
   @AfterAll

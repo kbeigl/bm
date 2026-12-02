@@ -4,7 +4,7 @@
 
 == Multi Module Repository
 
-This `bm-sim` repository is a 
+This `bm` repository is a 
 link:https://maven.apache.org/guides/mini/guide-multiple-modules.html[Maven Multiple Module] 
 project with multi-tier hierarchy.
 The Maven Reactor mechanism makes sure to collect all modules 

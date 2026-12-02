@@ -367,7 +367,7 @@ public class TrackerOsmAnd {
     try {
       camel.addRoutes(routes);
       // routesRegistered = true;
-      logger.info("Registered TrackerRoutes for Tracker-{} to Host {}", safeId, osmandHost);
+      logger.debug("Registered TrackerRoutes for Tracker-{} to Host {}", safeId, osmandHost);
     } catch (Exception e) {
       logger.error("Failed to register TrackerRoutes for {}", osmandHost, e);
     }

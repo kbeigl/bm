@@ -284,5 +284,14 @@ public interface Api {
     void createPermission(Permission permission); // POST
 
     void deletePermission(Permission permission); // DELETE
+
+    /* experimental ! ---------------------------------
+    default Permission userPermission(User user, User managedUser) {
+    	Permission permission = new Permission();
+    	permission.setUserId(user.getId());
+    	permission.setManagedUserId(managedUser.getId());
+    	return permission;
+    }
+    */
   }
 }

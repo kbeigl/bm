@@ -16,22 +16,28 @@
  */
 package bm.sy;
 
-import bm.sy.init.GameInit;
 import bm.sy.init.GameProps;
+import bm.sy.init.GameRegistry;
+import bm.sy.init.GameSetup;
 import bm.traccar.api.Api;
 import bm.traccar.api.Api.Users;
 import bm.traccar.api.Api.Users.TraccarRole;
 import bm.traccar.generated.model.dto.Device;
 import bm.traccar.generated.model.dto.User;
+import bm.traccar.rt.RealTimeController;
 import bm.traccar.scenario.Scenario;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Scotland Yard as a Traccar realtime scenario */
 public class ScotlandYard extends Scenario {
+
+  private static final Logger logger = LoggerFactory.getLogger(ScotlandYard.class);
 
   // realtime properties - read only, logged at startup
   public static final String PROP_HOST = "traccar.host";
@@ -49,12 +55,12 @@ public class ScotlandYard extends Scenario {
   public static final long DEFAULT_ROUND_MILLIS = 100;
 
   /** Password of all users created by the scenario. */
-  public static final String PLAYER_PASSWORD = GameInit.PLAYER_PASSWORD;
+  public static final String PLAYER_PASSWORD = GameSetup.PLAYER_PASSWORD;
 
-  public static final String PREFIX = GameInit.PREFIX;
-  public static final String MISTER_X = GameInit.MISTER_X;
-  public static final String DETECTIVES = GameInit.DETECTIVES;
-  public static final String MANAGER = GameInit.MANAGER;
+  public static final String PREFIX = GameSetup.PREFIX;
+  public static final String MISTER_X = GameSetup.MISTER_X;
+  public static final String DETECTIVES = GameSetup.DETECTIVES;
+  public static final String MANAGER = GameSetup.MANAGER;
 
   private final GameProps gameProps;
   private final Properties properties;
@@ -62,12 +68,18 @@ public class ScotlandYard extends Scenario {
   private final int nrOfRounds;
   private final long roundMillis;
 
-  // the user hosting the game, logged in to the realtime service
+  // game setup and player management
+  private GameSetup gameSetup;
+  // registration of the pawns' players, initial stations ..
+  private GameRegistry gameRegistry;
+
+  // the user hosting the game (?)
   private User traccarAccount;
   private TraccarRole hostRole;
 
-  // game initialization and player management
-  private GameInit gameInit;
+  private Api api;
+  private Users userApi;
+  private RealTimeController controller;
 
   /** Scenario with the settings of {@code application.properties} on the classpath. */
   public ScotlandYard() {
@@ -100,66 +112,88 @@ public class ScotlandYard extends Scenario {
     return "Scotland Yard Game";
   }
 
-  // ------------------------------------------------------------------ init
-  // readablity
-  private Api api;
-  private Users userApi;
-
   @Override
   public void initScenario() throws Exception {
-    // set for full life cycle of the game, including cleanup
-    api = context.getApi();
-    userApi = api.getUsersApi();
 
-    // login has succeeded at this point
-    traccarAccount = context.getRealtimeUser();
-    if (traccarAccount == null) {
-      throw new IllegalStateException("no user is logged in to the realtime service");
-    }
-    hostRole = userApi.getTraccarRole(traccarAccount);
-    gameProps.logProperties(
-        logger, traccarAccount, hostRole, nrOfDetectives, nrOfRounds, roundMillis);
+    initRealtimeInstance();
+    // gameProps.logProperties(
+    //    logger, traccarAccount, hostRole, nrOfDetectives, nrOfRounds, roundMillis);
 
-    gameInit = new GameInit(context, traccarAccount, nrOfDetectives);
+    // TODO: check if game is already running
+
+    // setup for all users ..
+    gameSetup = new GameSetup(realtimeContext, nrOfDetectives);
+    // after setup @send credentials to gamers
 
     switch (hostRole) {
-      case VIRTUAL_ADMIN -> // fail fast ?
+      case VIRTUAL_ADMIN -> // fail fast
           logger.warn(
               "host {} is a virtual admin - not recommended for production",
               traccarAccount.getName());
-      case ADMIN -> gameInit.initGameAsAdmin();
-      case MANAGER -> gameInit.initGameAsManager();
-      // regular user cannot host a game, but play it after above setups
-      case REG_USER -> gameInit.playGameInRole();
+      case ADMIN -> gameSetup.initGameAsAdmin();
+      case MANAGER -> gameSetup.initGameAsManager();
+      // case REG_USER -> gameSetup.playGameInRole();
+      case REG_USER -> {
+        logger.warn("Skipping game setup for regular user");
+        return; // Exits at dev time
+      }
     }
 
-    // done for admin and manager -> exit
+    // no we will focus on the game management and the players, not on the host's role
 
-    System.out.println(
-        "\n\tWaiting for the players to send their position from a valid start station ..\n");
+    if (hostRole == TraccarRole.ADMIN) { // else already MANAGER (?)
+      User gameManager = getGameManager();
+      logger.info("GameManager: {} ({})", gameManager.getName(), gameManager.getEmail());
+      controller.switchAndInitialize(gameManager);
+    }
+
+    // host opens registry and waits for pawns to send initial signals
+    gameRegistry =
+        new GameRegistry(
+            realtimeContext, // use gamesetup reference?
+            gameSetup.getGameBoard(),
+            gameSetup.getMisterXpawn(),
+            gameSetup.getDetectivePawns());
+    gameRegistry.openRegistry();
+    // waiting for players to send their start station ..
+  }
+
+  private void initRealtimeInstance() {
+    // login has succeeded at this point -set realtime ...
+    traccarAccount = realtimeContext.getRealtimeUser();
+    if (traccarAccount == null) {
+      throw new IllegalStateException("no user is logged in to the realtime service");
+    }
+    api = realtimeContext.getApi();
+    userApi = api.getUsersApi();
+    hostRole = userApi.getTraccarRole(traccarAccount);
+    controller = realtimeContext.getRealTimeController();
   }
 
   /**
-   * The devices owned by a player, read while authenticated as the player. Traccar's {@code GET
-   * /devices} only returns the devices of the authenticated user (even for admins).
+   * Wait until all registered pawns have sent their initial start station / life sign, then close
+   * the registry for game time.
    */
-  public List<Device> getPawnsOf(User player) {
-    if (gameInit != null) {
-      return gameInit.getPawnsOf(player);
-    }
-    List<Device> pawns = new ArrayList<>();
-    try {
-      api.runAs(player, () -> pawns.addAll(context.getApi().getDevicesApi().getDevices()));
-    } catch (Exception e) {
-      throw new IllegalStateException("cannot read pawns of " + player.getName(), e);
-    }
-    return pawns;
-  }
+  public void awaitRegistrations() throws InterruptedException {
+    if (gameRegistry != null && gameRegistry.isOpen() && !gameRegistry.isClosed()) {
+      try {
 
-  // ------------------------------------------------------------------- run
+        // apply: controller.awaitPositionForDevice(null, timeoutMillis)
+
+        gameRegistry.awaitRegistrations();
+        System.out.println("\n\tPlayers and Trackers registered ... Let the game begin ..\n");
+      } catch (IllegalStateException e) {
+        System.out.println("\n\tRegistration time is up ... game shutting down .. GAME OVER\n");
+      } finally {
+        gameRegistry.closeRegistry();
+      }
+    }
+  }
 
   @Override
   public void runScenario() throws Exception {
+    awaitRegistrations();
+
     logger.info("Starting {} with {} rounds ...", getName(), nrOfRounds);
 
     // TODO: Start GPS players for all pawns (trackers are registered)
@@ -176,20 +210,52 @@ public class ScotlandYard extends Scenario {
     logger.info("{} completed after {} rounds", getName(), nrOfRounds);
   }
 
-  // -------------------------------------------------------------- shutdown
-
   @Override
   public void shutdownScenario() throws Exception {
-    // NOTE: keep game for later analysis
-    // write separate distinct clean method to delete game
     logger.info("Cleaning up {} ...", getName());
-    if (gameInit != null) {
-      gameInit.cleanup();
-    }
+    restoreHostSession();
+    if (gameSetup != null) gameSetup.cleanup(); // distinct method
     logger.info("{} cleanup complete", getName());
   }
 
+  /**
+   * If {@link #initScenario()} switched the realtime session to the game manager, switch back to
+   * the original host. Cleanup must run with the host's permissions: the game manager cannot delete
+   * itself, and a stale (deleted) session would break subsequent scenarios in the same context.
+   */
+  private void restoreHostSession() throws Exception {
+    if (controller == null || traccarAccount == null) {
+      return;
+    }
+    boolean sessionSwitched =
+        controller
+            .getControllerUser()
+            .map(current -> !current.getId().equals(traccarAccount.getId()))
+            .orElse(true);
+    if (sessionSwitched) {
+      logger.info("restoring realtime session of host {}", traccarAccount.getEmail());
+      controller.switchAndInitialize(traccarAccount);
+    }
+  }
+
   // -------------------------------------------------------------- accessors
+
+  /**
+   * The devices owned by a player, read while authenticated as the player. Traccar's {@code GET
+   * /devices} only returns the devices of the authenticated user (even for admins).
+   */
+  public List<Device> getPawnsOf(User player) {
+    if (gameSetup != null) {
+      return gameSetup.getPawnsOf(player);
+    }
+    List<Device> pawns = new ArrayList<>();
+    try {
+      api.runAs(player, () -> pawns.addAll(realtimeContext.getApi().getDevicesApi().getDevices()));
+    } catch (Exception e) {
+      throw new IllegalStateException("cannot read pawns of " + player.getName(), e);
+    }
+    return pawns;
+  }
 
   public int getNrOfDetectives() {
     return nrOfDetectives;
@@ -211,44 +277,52 @@ public class ScotlandYard extends Scenario {
     return Optional.ofNullable(hostRole);
   }
 
-  public Optional<GameInit> getGameInit() {
-    return Optional.ofNullable(gameInit);
+  public Optional<GameSetup> getGameSetup() {
+    return Optional.ofNullable(gameSetup);
+  }
+
+  /**
+   * Alias for {@link #getGameSetup()}. public Optional<GameSetup> getGameInit() { return
+   * getGameSetup(); }
+   */
+  public Optional<GameRegistry> getGameRegistry() {
+    return Optional.ofNullable(gameRegistry);
   }
 
   public Optional<String> getPlayerRole() {
-    return gameInit != null ? gameInit.getPlayerRole() : Optional.empty();
+    return gameSetup != null ? gameSetup.getPlayerRole() : Optional.empty();
   }
 
   public List<Device> getMyPawns() {
-    return gameInit != null ? gameInit.getMyPawns() : Collections.emptyList();
+    return gameSetup != null ? gameSetup.getMyPawns() : Collections.emptyList();
   }
 
   public User getGameManager() {
-    return gameInit != null ? gameInit.getGameManager() : null;
+    return gameSetup != null ? gameSetup.getGameManager() : null;
   }
 
   public User getMisterX() {
-    return gameInit != null ? gameInit.getMisterX() : null;
+    return gameSetup != null ? gameSetup.getMisterX() : null;
   }
 
   public User getDetectives() {
-    return gameInit != null ? gameInit.getDetectives() : null;
+    return gameSetup != null ? gameSetup.getDetectives() : null;
   }
 
   public Device getMisterXpawn() {
-    return gameInit != null ? gameInit.getMisterXpawn() : null;
+    return gameSetup != null ? gameSetup.getMisterXpawn() : null;
   }
 
   public List<Device> getDetectivePawns() {
-    return gameInit != null ? gameInit.getDetectivePawns() : Collections.emptyList();
+    return gameSetup != null ? gameSetup.getDetectivePawns() : Collections.emptyList();
   }
 
   public List<User> getCreatedUsers() {
-    return gameInit != null ? gameInit.getCreatedUsers() : Collections.emptyList();
+    return gameSetup != null ? gameSetup.getCreatedUsers() : Collections.emptyList();
   }
 
   public List<Device> getCreatedDevices() {
-    return gameInit != null ? gameInit.getCreatedDevices() : Collections.emptyList();
+    return gameSetup != null ? gameSetup.getCreatedDevices() : Collections.emptyList();
   }
 
   public GameProps getGameProps() {

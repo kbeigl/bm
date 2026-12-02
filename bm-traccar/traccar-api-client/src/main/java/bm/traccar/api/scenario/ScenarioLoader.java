@@ -47,7 +47,6 @@ public class ScenarioLoader {
   public final ScenarioProperties props;
 
   // admin is not part of the scenario!
-  // Each scenario must have a manager account with a view on all Traccar Objects.
   public User admin, manager, hide, seek;
 
   public ScenarioLoader(Api api, ScenarioProperties props) {
@@ -55,7 +54,7 @@ public class ScenarioLoader {
     this.props = props;
   }
 
-  // consider: setupScenario(adminMail, adminPassword);
+  // consider user/role: setupScenarioAs(adminMail, adminPassword);
 
   public void setupScenario() {
     logger.info("--- Setup scenario on server ---");
@@ -69,7 +68,8 @@ public class ScenarioLoader {
     admin.setPassword(user.password);
     logger.debug("Created User.id{}: {}/***", admin.getId(), admin.getName());
 
-    // continue as admin who is not part of the scenario!
+    //  continue as admin who is not part of the scenario!
+    // or continue as manager who is part of the scenario!
     api.setBasicAuth(admin.getEmail(), admin.getPassword());
     createScenarioUsers();
     createScenarioDevices();
@@ -90,11 +90,8 @@ public class ScenarioLoader {
       logger.debug(
           "Created User.id{}: {}/{}", createdUser.getId(), createdUser.getName(), u.password);
       switch (i) {
-        case 1: // manager attributes
+        case 1:
           manager = createdUser;
-          //  0: Cannot create any users/devices.  (default)
-          // -1: Can create an unlimited number of users/devices.
-          //  N: Can create up to N users/devices.
           manager.setUserLimit(2);
           manager.setDeviceLimit(3);
           manager = api.getUsersApi().updateUser(manager.getId(), manager);
@@ -103,14 +100,14 @@ public class ScenarioLoader {
           break;
         case 2:
           hide = createdUser;
-          // IF the user wants to create his own devices
+          // IF the user wants to create his own device
           hide.setDeviceLimit(1);
           hide = api.getUsersApi().updateUser(hide.getId(), hide);
           hide.setPassword(u.password);
           break;
         case 3:
           seek = createdUser;
-          // IF the user wants to add own devices
+          // IF the user wants to create his own devices
           seek.setDeviceLimit(3);
           seek = api.getUsersApi().updateUser(seek.getId(), seek);
           seek.setPassword(u.password);

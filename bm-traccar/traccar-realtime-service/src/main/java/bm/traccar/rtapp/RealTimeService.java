@@ -85,7 +85,7 @@ public class RealTimeService {
    */
   public Device createDeviceWithTracker(String name, String uniqueId, String model)
       throws ApiException {
-    logger.info("Creating device '{}' with uniqueId '{}' and local tracker", name, uniqueId);
+    logger.debug("Creating device '{}' with uniqueId '{}' and local tracker", name, uniqueId);
 
     // 1. Create device via API
     Device device = new Device();
@@ -96,12 +96,12 @@ public class RealTimeService {
     }
 
     Device createdDevice = api.getDevicesApi().createDevice(device);
-    logger.info("Created Device.id{}: {}", createdDevice.getId(), createdDevice.getName());
+    logger.debug("Created Device.id{}: {}", createdDevice.getId(), createdDevice.getName());
 
     // 2. Register local tracker
     try {
       /* TrackerOsmAnd tracker = */ trackerRegistration.registerTracker(uniqueId);
-      logger.info("Registered local tracker for device '{}' (uniqueId: {})", name, uniqueId);
+      logger.debug("Registered local tracker for device '{}' (uniqueId: {})", name, uniqueId);
     } catch (Exception e) {
       logger.error("Failed to register tracker for device {}: {}", uniqueId, e.getMessage());
       // Note: Device is created but tracker registration failed

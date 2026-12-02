@@ -13,7 +13,7 @@ They can be many vehicles, some pedestrians, bicycles - if we think of a Traffic
 
 In conjunction with Traccar a Scenario is composed of different sets of Traccar Entities.
 
-The `RealTimeModel` (in the `traccar-realtime-client` project) will allow access to Traccar `Users`, `Devices`, 
+The `RealTimeModel` (in the `traccar-realtime-controller` project) will allow access to Traccar `Users`, `Devices`, 
 `Drivers` etc. to compose any scenario that fits your business.
 This `RealTimeModel` or `RealTimeManager` or `RealTimeStateManager` reflects all objects 
 of one authenticated Traccar `User` and can only see what he is allowed to see.
