@@ -164,28 +164,9 @@ and if a simulated car is speeding all the time, it can be removed from the scen
 
 === SY Instances
 
-We'll jump ahead a bit just to give a notion of how the game is played over the network +
-with multiple players against the same game board and rules:
-
-To setup, start or join a game, all you need is the `scotland-yard-x.y.z.jar`. +
-Create and use `admin` account to setup game:
-
-  bm/bm-realtime-apps/scotland-yard$ 
-    java -jar target/scotland-yard-1.2.0-exec.jar \
-         --traccar.password=admin \
-         --traccar.email=admin@sceanario.com
-         
-or use any folder you dropped the `scotland-yard-x.y.z.jar` in.
-
-  ScotlandYard    - created game manager sy-game-manager (id=599)
-  
-  ScotlandYard    - created player sy-misterX (id=600)
-  RealTimeService - Creating device 'sy-misterX' 
-                      with uniqueId 'sy-misterX' and local tracker
-  
-  ScotlandYard    - created player sy-detectives (id=601)
-  RealTimeService - Creating device 'sy-detective-1' ...
-  RealTimeService - Creating device 'sy-detective-2' ...
+The current implementation provisions scenario users and devices but does not yet
+implement a complete player login/join flow or gameplay. Do not treat the sample
+commands below as a supported way for players to join a running game.
 
 [NOTE]
 =====
@@ -193,63 +174,18 @@ In the domain language of the game, we speak of _Players_ and _Pawns_, +
 but in the realtime service we refer to Traccar _Users_ and _Devices_. 
 =====
 
-We have designed the game to run on top of the `traccar-realtime-service`, +
-so we might as well use the jar 
-to _verify the game setup and the player credentials_. +
-Inside the repository, you can go to
+For local development, the default Traccar URL is `http://localhost:80`. For a
+remote Traccar server, configure `traccar.host` to a URL reachable from the
+Scotland Yard process; `localhost` on a player's machine refers to that machine,
+not the remote game host. Supply the host account credentials through your
+deployment's secret manager or environment variables rather than committing them
+to properties files or passing passwords on a command line.
 
-	bm/bm-traccar/traccar-realtime-service/target
-	              ------------------------
-
-and run
-
-	$java -jar traccar-realtime-service-6.14.2-1.2.0-RC-exec.jar \ 
-          --traccar.password=scotland-yard \
-          --traccar.email=sy-game-manager@example.com
-
-to see what the game manager can see:
-
-  RealTimeRunner     - Login RealTimeController for 'sy-game-manager@example.com' ...
-  RealTimeController - --- Loading initial users from server...   ---
-  RealTimeController - User.id601: sy-detectives@example.com
-  RealTimeController - User.id600: sy-misterX@example.com
-  RealTimeController - --- Loading initial devices from server... ---
-  RealTimeController - Device.id345: sy-detective-1
-  RealTimeController - Device.id346: sy-detective-2
-  RealTimeController - Device.id344: sy-misterX
-  RealTimeController - User logged in: admin
-  RealTimeRunner - RealTimeController started and logged in successfully.
-  RealTimeRunner - RealTimeService running ...
-
-He cannot see himself, but he can see two users / players and three devices / pawns +
-and three local trackers, which are not displayed here. +
-`sy-misterX` ..
-
-  --traccar.email=sy-misterX@example.com
-                  ----------
-  RealTimeRunner - Login RealTimeController for 'sy-misterX@example.com' ...
-  RealTimeController - Device.id344: sy-misterX
-
-can not see himself. No users, but one device. +
-The `sy-detectives` user / player ..
-
-  --traccar.email=sy-detectives@example.com
-                  -------------
-  RealTimeRunner - Login RealTimeController for 'sy-detectives@example.com' ...
-  RealTimeController - Device.id345: sy-detective-1
-  RealTimeController - Device.id346: sy-detective-2
-
-can see his two (or more) devices, but no users.
-
-Now you might get the idea of how the game is played. +
-Each player starts their local Game Instance with their player credentials:
-
-	java -jar scotland-yard-1.2.0-beta.jar \
-	    --traccar.email=<SY-ROLE>@example.com \
-	    --traccar.password=scotland-yard
-
-You can also open different terminals to run one game 
-with different credentials and roles.
+Each setup run creates uniquely named game accounts with random, distinct
+passwords. The host can inspect the resulting credentials through
+`ScotlandYard.getCreatedUsers()` and distribute them only over a secure channel.
+Passwords are not logged. The current player login/join flow is unfinished, so
+these credentials are not yet a supported standalone player launch procedure.
 
 
 == SY Roles

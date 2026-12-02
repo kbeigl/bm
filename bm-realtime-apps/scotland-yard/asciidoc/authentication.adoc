@@ -1,9 +1,10 @@
 
 == Authentication in the Scotland Yard Scenario
 
-The integration test `ScotlandYardIT.fullCycleWithDefaults()` executes the complete
-scenario life cycle `init > run > shutdown` with an `ADMIN` host.
-Along the way the authentication changes several times and on different levels:
+`ScotlandYardIT.fullCycleWithDefaults()` describes the intended scenario life cycle
+`init > run > shutdown` with an `ADMIN` host. Game play and the separate player
+login/join flow are still under construction. Along the way, authentication is intended
+to change several times and on different levels:
 
 Bearer token (`ApiKey`)::
   The virtual admin `traccar.web.serviceAccountToken` is only used
