@@ -93,7 +93,7 @@ Also a good architecture provides individual modules for different layers,
 which can be released and used independently.
 
 For example the `traccar-openapitools-client` can be used independently in any Java project, 
-without the need to use the `traccar-api-client` or `traccar-realtime-client` and
+without the need to use the `traccar-api-client` or `traccar-realtime-controller` and
 without any strings attached to the rest of this project.
 
 The `release.yml` workflow will perform the following steps:

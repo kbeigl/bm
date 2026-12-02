@@ -6,7 +6,7 @@
 
 After developing several independent components we can compile them together 
 to a Real Time Service for Traccar, the `traccar-realtime-service`.
-The Service wraps the `traccar-realtime-client` - 
+The Service wraps the `traccar-realtime-controller` - 
 to control the server with the `traccar-api-client` 
 and to monitor the server with the RealTime WebSocket connection -
 and all GPS Trackers, virtual or real, into a single layer.
@@ -17,15 +17,15 @@ with your Traccar Server Scenario, like a vehicle fleet.
 
 include::realtime-architecture.adoc[lines=5..12]
 
-xref:realtime-architecture.adoc[Realtime Architecture details  ...]
+xref:realtime-architecture.adoc[Realtime Architecture ...]
 
 
 include::realtime-application.adoc[lines=5..12]
 
-xref:realtime-application.adoc[create a Realtime Application ...]
+xref:realtime-application.adoc[Realtime Application ...]
 
 
 include::realtime-app-scenarios.adoc[lines=5..12]
 
-xref:realtime-app-scenarios.adoc[creating Realtime Scenarios ...]
+xref:realtime-app-scenarios.adoc[Realtime Scenarios ...]
 

@@ -10,7 +10,7 @@ The separation between
 
 - `traccar-openapitools-client` (generated)
 - `traccar-api-client` (Java wrapper) 
-- `traccar-realtime-client` (orchestration) 
+- `traccar-realtime-controller` (orchestration) 
 
 is deliberate. +
 The Api interface acts as a clean façade hiding all REST complexity. 
@@ -114,7 +114,7 @@ i.e. `${traccar.version}-${bm.version}`.
 -----------------
     [INFO] ..... traccar-openapitools-client      6.12.2 ......
     [INFO] ..... traccar-api-client               6.12.2-1.1.20
-    [INFO] ..... traccar-realtime-client          6.12.2-1.1.20-RC
+    [INFO] ..... traccar-realtime-controller          6.12.2-1.1.20-RC
 -----------------
 
 In the prototyping phase no precautions are taken to ignore subtle differences to keep the code lean. +

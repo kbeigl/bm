@@ -151,6 +151,12 @@ public class UsersImpl implements Api.Users {
     return created;
   }
 
+  /**
+   * Return the Traccar role of a user based on its properties. The role is determined by top down
+   * check: virtual Admin > Admin > Manager > Regular User.
+   *
+   * <p>This method is not going over the wire!
+   */
   @Override
   // top down check: virtual Admin > Admin > Manager > Regular User
   public TraccarRole getTraccarRole(User user) {

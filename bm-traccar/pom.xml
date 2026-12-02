@@ -24,7 +24,7 @@
     <parent>
         <groupId>bm</groupId>
         <artifactId>bm-parent</artifactId>
-        <version>1.2.0-RC</version>
+        <version>1.2.0</version>
         <relativePath>../bm-parent</relativePath>
     </parent>
 
@@ -36,7 +36,7 @@
     <modules>
         <module>traccar-openapitools-client</module>
         <module>traccar-api-client</module>
-        <module>traccar-realtime-client</module>
+        <module>traccar-realtime-controller</module>
         <module>traccar-realtime-service</module>
     </modules>
 

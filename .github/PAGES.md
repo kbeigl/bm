@@ -75,7 +75,7 @@ https://kbeigl.github.io/bm/
 └── bm-traccar/
     ├── traccar-api-client/
     ├── traccar-openapitools-client/
-    └── traccar-realtime-client/
+    └── traccar-realtime-controller/
 ```
 
 ## Navigation

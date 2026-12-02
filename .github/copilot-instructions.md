@@ -23,3 +23,4 @@ Root modules: `bm-parent` (dependency/plugin management, Camel & Spring Boot ver
 - Edit `.adoc` sources only; `.html` files are generated (`./mvnw clean generate-resources`) and checked in at release.
 - Update the relevant `.adoc` and `readme.adoc` when changing behavior or architecture; keep cross-links valid.
 - Use `-Dasciidoc.process.skip=true` when you are not working on documentation.
+- When working on documentation be aware that the final site structure is found in bm-docs target folder after running the module

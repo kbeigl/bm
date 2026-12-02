@@ -3,7 +3,7 @@
 :doctype: book
 :kroki-server-url: http://localhost:8000
 
-== Creating Realtime Scenarios
+== Realtime Scenarios
 
 We can run the `traccar-realtime-service` as a standalone Spring Boot application, + 
 but it does not make much sense to run it without a concrete scenario. +
@@ -11,14 +11,14 @@ The Scenario framework establishes a clear boundary between the core RealTime in
 and concrete test scenarios or business workflows.
 
 
-=== Realtime *Scenario*
+=== What is a Realtime *Scenario* ?
 
 The `traccar-realtime-service` is targeting the creation of *Realtime Scenarios*. +
-Note that we are already using a 
+Note that we are already using a simple 
 xref:../traccar-api-client/scenario.adoc[Traccar Scenario] to test `traccar-api-client`, +
-which implies the basic idea of a Scenario. 
+which points out the basic idea of a Scenario. 
 
-As we are approaching the `traccar-realtime-service` from a higher perspective, +
+As we are approaching the `traccar-realtime-service` from a user perspective, +
 we need to define a new concept of a *Traccar Realtime Scenario* as a solid (dev) guideline:
 
 - A *Realtime Scenario is always live*, i.e. _happening now_, and can be observed in real time. 
@@ -35,9 +35,10 @@ we need to define a new concept of a *Traccar Realtime Scenario* as a solid (dev
 
 - In addition a Scenario _can have_ a set of *Scenario Users*, which can access their own Tracking Devices.
 
-- and a Scenario can make use of any Traccar GTS functionality, e.g. Geofences, Notifications, etc.
+- and a Scenario can be allowed to apply any Traccar GTS functionality, e.g. Geofences, Notifications, etc.
 
-- a Scenario can be *open* or *closed*, i.e. it can be open to the public or closed to a specific group of users.
+- a Scenario can be *open* or *closed*, i.e. it can be open to the public or closed to a specific group of users. +
+  This leads to a *Scenario Access Control* concept ..
 
 - a Scenario can have a *timeframe*, i.e. it can be limited to a specific start and end time, or it can be open-ended.
 
@@ -47,9 +48,10 @@ we need to define a new concept of a *Traccar Realtime Scenario* as a solid (dev
   It could be a city- or a country polygon or even the whole world. 
 
 
-=== ScenarioIT
+=== Scenario review
 
-The `ScenarioIT` test in the `traccar-realtime-client` project already sets up 
+We can look back at the `ScenarioIT` integration test in the `traccar-realtime-controller` project.
+It already sets up 
 a complete multi-device real-time tracking scenario with four GPX players running concurrently.
 You can run the `ScenarioIT` test class as a JUnit test in your IDE 
 after starting Traccar with `./mvnw docker:run` on command line.
@@ -97,32 +99,36 @@ add the following Maven dependency to your `pom.xml`:
 ....
 graph TB
     subgraph RT [realtime-service] 
-        subgraph RC [realtime-client]
+        subgraph RC [realtime-controller]
             API[api-client <br> Entities] 
             RealTime[RealTime <br> Controller] 
         end 
         Tracker[gps-trackers] 
+        
+	    RealTime <--> RTCtx
+	    API <--> RTCtx
+	    Tracker <--> RTCtx
+	
+	    RTCtx["RealTimeContext<br/>Unified Access Point"]
     end 
     style RC fill:#bcd6f6
-
-    RealTime --> RTCtx
-    API --> RTCtx
-    Tracker --> RTCtx
-
-    RTCtx["RealTimeContext<br/>Unified access point"]
-
-    RTCtx --> SR
-    RTCtx --> SC
-
-    SR["ScenarioRunner<br/>• execute()<br/>• init()<br/>• run()<br/>• shutdown()"]
-    SC["Scenario (abstract)<br/>• initScenario()<br/>• runScenario()<br/>• shutdownScenario()"]
-
-    SR -.->|executes| SC
-
     style RT fill:#f9f9f9
+
+    subgraph RSC [bm.traccar.scenario] 
+	    SR["ScenarioRunner<br/>• execute()<br/>• init()<br/>• run()<br/>• shutdown()"]
+	    SC["abstract Scenario<br/>• initScenario()<br/>• runScenario()<br/>• shutdownScenario()"]
+	end
+
+    RTCtx <--> SR
+    RTCtx <--> SC
+
     style SR fill:#ffcccc
     style SC fill:#bcd6f6
 ....
+
+// adding the line 
+// SR -.->|executes| SC
+// doesnt keep SR and SC horizontally aligned
 
 The architecture comprises the following key components:
 
@@ -136,7 +142,7 @@ The architecture comprises the following key components:
 Scenarios are designed to be reusable and can be shared across projects.
 
 
-=== Scenario Sample Implementation
+=== Scenario Sample 
 
 Scenarios extend the abstract `Scenario` class and interact with the infrastructure through the injected `context`:
 
@@ -200,34 +206,6 @@ scenarioContext.getApi().getPermissionsApi().createPermission(...);
 ```
 
 
-=== Running Scenarios in a Test
-
-```java
-public class MyScenarioTest extends BaseScenarioTest {
-  
-  @Test
-  void testMyScenario() throws Exception {
-    Scenario scenario = new MyScenario();
-    executeScenario(scenario);
-  }
-  
-  // Or manual execution
-  @Test
-  void testManualExecution() throws Exception {
-    Scenario scenario = new MyScenario();
-    
-    scenarioRunner.init(scenario, scenarioContext);
-    // ... inspect state ...
-    
-    scenarioRunner.run(scenario);
-    // ... verify results ...
-    
-    scenarioRunner.shutdown(scenario);
-  }
-}
-```
-
-
 === Scenario Lifecycle
 
 ```
@@ -261,8 +239,9 @@ When running scenario tests inside the Spring Boot test environment:
 . *Application Startup*:
   .. `RealTimeApp` bootstraps with Spring Boot configuration.
   .. `RealTimeRunner.run()` initializes the application environment.
-  .. Spring context dependencies `RealTimeController`, `Api`, `TrackerRegistration`, 
-     `RealTimeService`, `RealTimeContext`, and `ScenarioRunner` are instantiated and wired.
+  .. Spring context dependencies `Api`, `TrackerRegistration`, 
+     `RealTimeController`, `RealTimeService`, `RealTimeContext`, 
+     and `ScenarioRunner` are instantiated and wired.
 . *Test Execution* - Scenario Lifecycle:
   .. The JUnit test method in `ScenarioExamplesIT` (extending `BaseScenarioTest`) runs.
   .. `ScenarioRunner.execute(scenario, realTimeContext)` is called:
@@ -304,6 +283,88 @@ graph TB
     style CS fill:#e6f3ff
 ....
 
+
+=== Scenario Sequence
+
+The integration test `testSimpleTrackerScenario()` executes the
+`SimplestTrackerScenario` via `executeScenario()`, i.e. the complete
+`init > run > shutdown` life cycle in a single call.
+The sequence starts with the Spring context:
+the realtime account (an existing Traccar user, usually the test admin)
+is logged in by the `RealTimeRunner` and *remains the only authenticated user*
+for the whole scenario - simple.
+
+Three communication channels to the Traccar GTS are involved:
+
+*REST API (BasicAuth)* calls for session, device creation and deletion.
+
+*GPS protocol (DCS, port 5055)* 
+  The simulated `TrackerOsmAnd` sends its positions +
+  device authentication is the `uniqueId` only, just like a real tracker.
+
+*WebSocket (`JSESSIONID`)* Live position updates pushed by the server and +
+   routed into the
+  `RealTimeController` state, where `awaitPositionForDevice()` picks them up.
+
+Since the one realtime user owns the test device, no permissions have to be
+granted and all REST calls run with the same BasicAuth credentials.
+The Traccar DCS (port 5055) maps incoming messages to devices by their `uniqueId` - 
+the reason why real and simulated trackers cannot be distinguished by the server.
+
+Here you can find the 
+xref:scenario-sequence.adoc[complete sequence diagram]
+illustrating +
+the interactions between the components during the execution of a scenario.
+
+`tl;dr`
+
+- Spring startup: +
+  `RealTimeRunner → setBasicAuth → GET /session` +
+  `→ RealTimeController.loginAndInitialize → entity load` +
+  `→ WebSocketRoute.loginAndConnect → POST /api/session → JSESSIONID → WebSocket connect`
+ 
+- `executeScenario()`
+        
+** `initScenario()` +
+   `RealTimeService.createDeviceWithTracker → POST /devices` +
+   `TrackerRegistration.registerTracker → TrackerOsmAnd` with Camel routes
+
+** `runScenario()` +
+    out: `sendMessage → OsmAnd HTTP to DCS port 5055` (uniqueId auth) +
+    back: `→ server pushes position via WebSocket → addOrUpdatePosition → awaitPositionForDevice`
+
+** `shutdownScenario()` +
+    `deleteDeviceWithTracker → unregister tracker routes + 
+    DELETE /devices/{id}`
+
+
+=== Running Scenarios in a Test
+
+```java
+public class MyScenarioTest extends BaseScenarioTest {
+  
+  @Test
+  void testMyScenario() throws Exception {
+    Scenario scenario = new MyScenario();
+    executeScenario(scenario);
+  }
+  
+  // Or manual execution
+  @Test
+  void testManualExecution() throws Exception {
+    Scenario scenario = new MyScenario();
+    
+    scenarioRunner.init(scenario, scenarioContext);
+    // ... inspect state ...
+    
+    scenarioRunner.run(scenario);
+    // ... verify results ...
+    
+    scenarioRunner.shutdown(scenario);
+    // ... verify clean state ...
+  }
+}
+```
 
 
 === Test Execution Flow
@@ -385,3 +446,4 @@ This design brings substantial architectural advantages:
 * *Non-Spring Friendly*: Scenarios do not need to be Spring-managed beans; they can be instantiated with `new MyScenario()` and receive their dependencies via `RealTimeContext`.
 * *Guaranteed Resource Hygiene*: The lifecycle strictly protects against test pollution by enforcing teardown in `finally` blocks, keeping the Traccar test database clean across test suites.
 * *Step-by-step Debugging*: `ScenarioRunner` provides distinct `init()`, `run()`, and `shutdown()` methods, allowing developers to pause between phases to inspect Traccar Web UI or database state interactively.
+

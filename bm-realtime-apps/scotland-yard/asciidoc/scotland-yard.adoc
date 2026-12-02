@@ -11,6 +11,10 @@ while a group of detectives tries to catch him.
 All participants are Tracking Devices registered in the Traccar GTS,
 either real or simulated, and can be observed live via the RealTime WebSocket. 
 
+[.text-center]
+.Trimodal Map of London with 199 stations for the Scotland Yard Game.
+image::scotland-yard.jpg[Scotland Yard board, width={scotland-yard-image-width}, link=diagrams/scotland-yard.jpg, window=_blank]
+
 The board game Scotland Yard is a great template and guideline for a Real Time Scenario! +
 The Game Board was derived from a real map of London, 
 interpolated with the pixel coordinates of the original board game and provided as a GeoJSON file.
@@ -52,14 +56,17 @@ We'll start with a simple definition of the Game for a Scenario:
 
 === Domain language
 
-Business models and business rules should always be separated from the technical implementation.
+Business Models and business Rules should always be clearly separated +
+from Technical Implementations to pure Business Logic: `if this then that else those` +
 
 When you want to expand your own business domain to a real time scenario, 
 your application should drive the design of the scenario.
 In this case of a well defined game, the rules and the board are the driving factors, 
 which are not technology related, but rather domain related.
-To underline the difference between the domain language and the technical language, 
-we will start developing the game with plain Java classes and interfaces.
+To _underline the difference_ between the domain language and the technical language, 
+we will develope the _Game Logic with plain Java_ classes and interfaces.
+
+The Tracking happens under the hood --- inside the `RealTimeContext`.
 
 
 // consider using headings from the referenced adoc
@@ -70,7 +77,7 @@ include::mapping/sy-graph.adoc[lines=6..10]
 xref:mapping/sy-graph.adoc[Extracting the *Graph Format* from the original Game Board ...] 
 
 
-=== Game Board
+=== GameBoard
 
 include::mapping/sy-board.adoc[lines=6..12]
 
@@ -84,7 +91,7 @@ include::mapping/sy-map.adoc[lines=6..10]
 xref:mapping/sy-map.adoc[Creating a *Digital Map of London* with OpenStreetMap Tools ...] 
 
 
-=== Game Map
+=== GameMap
 
 Switch Game from Graph to Map
 
@@ -113,14 +120,11 @@ image::../diagrams/client-server-sequence.gif[Client - Server, width={scotland-y
 // geht auch:
 // image::client-server-sequence.gif[]
 
+The Game Controller is responsible for the game logic and the game state.
 
-package spiel:
-
-Die zentrale Instanz Spiel ist aus der Notwendigkeit heraus entstanden, 
-den Status aller Spieler auf möglichst einfache Weise verwalten zu können. 
 Daher erbt Spiel von AbstractClient und implementiert die notifyMove() Methode 
 um über alle Spielzüge informiert zu werden. 
-Daraus ergibt sich, dass die Spieler diese Methode nicht mehr implementieren müssen, 
+Spieler müssen diese Methode nicht mehr implementieren, 
 da sich Spiel alle Zustände der Spieler merkt. 
 Dafür enthält Spiel eine Klasse SpielerZustand, die diese Infos speichert. 
 Jeder Spieler wird lokal verwaltet.
@@ -163,53 +167,32 @@ detectives know the last known position of Mr. X.
 A messageing system is needed to communicate between the detectives 
 and to coordinate their moves.
 
-package ki:
+==== Artificial Intelligence
 
-Die KI holt sich zu Beginn des Spieles eine Spielplankopie. 
-Anhand der Spielplankopie und der Position der Spieler (Kommunikation mit Spiel)
-wird ein Spielbaum erstellt. 
-Es werden alle Zweige des Spielbaumes mittels verschiedener Bewertungsalgorithmen bewertet. 
-Ein weiterer Algorithmus (der Entscheidungsalgorithmus) sucht sich anschließend
-unter allen bewerteten Zuegen den fuer die derzeitige Spielersituation besten Zug raus. 
-
-
-== GUI Features
-
-- zoombare Uebersichtskarte
-- Chat- und Messagefenster
-- Timeoutanzeige
-- Tippbutton
-- Anzeige, in wieviel Runden sich Mr. X zeigt
-Kooperation mit anderen Packages:
-
-Spiel [notifyMoveListener(), checkmove(), getHistory())] -> GUI
-benoetigt Informationen ueber einen gemachten Zug, um diesen
-Darzustellen. Ist ein Zug gueltig? Was war vorher ein paar Zuegen?
-
-Spielplan [getAllStations(), getGUIzieleVon()] -> GUI holt sich fuer
-die Darstellung des Graphen eine Adjazenzliste mit den Stationen und
-Via-Stationen.
-
-KI [getBestMove()] -> Tipp-Button fuer einen verzweifelzen
-menschlichen Spieler
+We will implement a simple AI for Mr. X and the detectives, which will be used to play against human players. 
+It will fetch the current game state from the game controller and evaluate the best move for the current player.
+With the game state and the current position of the players a *Game Tree* is created.
+All branches of the game tree are evaluated using different evaluation algorithms.
+Another algorithm (the decision algorithm) then selects the best move 
+for the current game situation from all evaluated moves.
 
 
-== meta Ebene
+== Game States
 
-Der Metaserver hat die Aufgabe Clients an bereits vorhandene Spielserver zu vermitteln. 
-Praktisch ein Forum fuer FU-Yard Spieler.
-Die Clients haben dadurch die Möglichkeit sich weltweit an einem Spiel anzumelden. 
-Der Metaserver stellt lediglich Methoden zur Serververmittlung bereit. 
-Es bedarf keiner Änderungen bei den Clients, um mit dem Metaserver zu kommunizieren. 
-Im Prinzip fragt ein Metaclient bei dem Metaserver an, 
-welche Spiele am Metaserver angemeldet wurden. 
-Nun kann man sich ein interessantes Spiel aussuchen
-und der Metaserver übermittelt an den Metaclient die IP-Adresse.
-Dieser schreibt die IP in die Startroutine des jeweiligen Clients.
-Dieser verbindet sich nun automatisch mit dem richtigen Spieleserver.
+- Chatsoftware
+- Timeout counter
+- when will Mr. X show up next? 
+- set default move with AI getBestMove() 
 
 
+== SY Framework
 
+The idea of the Real object Application Framework goes further. +
+After creating different real time scenarios, we can extract the common parts +
+and direct them into a framework for real time applications. +
+For Scotland Yard we could simply project all games running on a map of London. +
+The Game could become a *Metaserver* for more complex Scotland Yard Games 
+and a number of teams ...
 
 
 == Scotland Yard Components
@@ -225,7 +208,7 @@ graph BT
 
     subgraph RT [traccar-realtime-app] 
         direction LR
-        subgraph TRC [traccar-realtime-client .]
+        subgraph TRC [traccar-realtime-controller .]
                 API[<b>Control</b>  Server <br> traccar-api-client]
                 RTC[<b>Receive</b> Real Time Data . <br> WebSocketRoute <br> EntityMapper <br> RealTimeController]
             end
@@ -258,6 +241,9 @@ graph BT
 ....
 
 
-include::sy-user-guide.adoc[]
+include::authentication.adoc[]
+
+
+// include::sy-user-guide.adoc[]
 
 

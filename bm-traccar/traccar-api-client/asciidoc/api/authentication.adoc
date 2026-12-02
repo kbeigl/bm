@@ -5,7 +5,7 @@
 == Traccar Authentication
 
 Note that the Traccar API requires authentication for all endpoints and sub APIs.
-The authentication is handled by the `TraccarApi` class, 
+The authentication is handled via `bm.traccar.api.Api` interface, 
 which provides methods to set and manage authentication credentials.
 The authentication is _not_ handled by the individual sub APIs, 
 but is a prequisite for using any of the sub APIs.
@@ -46,6 +46,7 @@ api.setBearerToken("YOUR_TRACCAR_TOKEN");
 When you call `setBearerToken()`, any previously set Basic Authentication credentials (username/password) are automatically cleared.
 ====
 
+
 ===== Virtual Admin / Service Account
 
 The bearer token is often used for a "Virtual Admin" or "Service Account" which has unrestricted access to the Traccar server:
@@ -82,6 +83,7 @@ api.setBasicAuth("user@domain.com", "userPassword");
 When you call `setBasicAuth()`, any previously set Bearer Token is automatically cleared.
 ====
 
+
 ===== User Roles and Permissions
 
 Different user roles have different API access levels:
@@ -98,6 +100,16 @@ They will be described in more detail in the `UsersAPI` and other sections of th
 
 
 === Switching Authentication
+
+[TIP]
+====
+If your realtime application needs to switch authentication to impersonate users frequently, +
+this section offers different patterns to do this. +
+_In any case_, your code and the programming model should keep track of the passwords +
+as _the REST API does not allow reading password from the server_. +
+Look at different API implementations (with ITs) for examples + 
+of how _you can_ manage users and their credentials in the DTOs.
+====
 
 You can switch between authentication methods at any time during program execution:
 
@@ -161,27 +173,20 @@ logger.info("Restored auth: {}", api.getAuthentication());
 
 [NOTE]
 ====
-Users returned from `createUserWithCredentials`, `createAdminWithCredentials`, and `createManagerWithCredentials` 
-have their *plaintext password populated in memory* +
+Users returned from `createUser-`, `createAdmin-`, and `createManagerWithCredentials`  
+have their _plaintext password populated in the DTO_ 
 so `runAs(user, action)` can be used directly.
 
-If the `User` object has no password set +
-(e.g. when loaded from server Traccar omits the password field), + 
-use the overload with the explicit password:
-
-[source,java]
-----
-api.runAs(user, "userPassword", () -> {
-    List<Device> userDevices = api.getDevicesApi().getDevices();
-});
-----
+Since the `User` object has no password set when loaded from server Traccar (omits password), + 
+use the overload with the explicit password `runAs(user, password, action)`.
 ====
 
 
 ==== Server-Side Authentication
 
 It is important to understand that we are programming a client that connects to Traccar.
-If you login to the Traccar web interface, you are using a different authentication mechanism (session cookies) than the REST API. 
+If you login to the Traccar web interface, 
+you are using a different authentication mechanism (session cookies) than the REST API. 
 Therfore as an admin or manager you can list your users at `<host>/settings/users` 
 and login as one of them in the web interface, _without knowing their password_.
 
@@ -190,6 +195,37 @@ in case the created users login to the web interface and change their password.
 Anyhow the password can not be explicitly read from the server.
 
 In our client environment, we need to know the password of a user to authenticate as that user via the REST API.
+
+
+==== Impersonate another User
+
+You can impersonate another user without knowing their password +  
+via Traccar's REST API.Endpoint: `GET /api/session/{id}` +
+Traccar exposes this endpoint specifically for establishing a session impersonating a target user: 
+
+- *Method & Path* +
+`GET /api/session/{id}` where {id} is the numeric user ID of the target user. 
+
+- *Required Role: Admin or Manager* +
+with appropriate permissions/management scope over the target user. +
+Authenticate the request as the admin or manager.
+
+- *Result* +
+Returns `200 OK` with the impersonated user's object +
+and sets/updates the session cookie (`JSESSIONID`) to that user's session.
+
+*Quick Example*
+
+	curl -i -c cookies.txt -u "admin@example.com:adminpassword" \
+                           "http://localhost:8082/api/session/42"
+
+After that request succeeds, subsequent API calls using cookies.txt +
+(or the returned session cookie) execute in the context of user 42.
+
+*Session scope* +
+Because Traccar uses cookie-backed HTTP sessions for `/api/session/{id}`, +
+impersonating a user in that session switches the active session identity to the target user. +
+If you need to make calls as the admin again, authenticate a new session or use separate cookie jars/clients.
 
 
 === Get Current Authentication
@@ -216,15 +252,6 @@ if (basicAuth != null) {
 ----
 
 
-=== TODO: `apiClient` Authentication Improvements
-
-- [ ] Consult api generator for changing between valid host
-- [ ] problem ananlysis: demo3.traccar <> localhost
-
-After changeing the apiClient to invalidHost (see ITest) + 
-you can't go back to valid host and use api (405 Method Not Allowed) 
-
-
 === Error Handling
 
 [source,java]
@@ -244,4 +271,15 @@ try {
 ----
 
 - [ ] improve `ApiAspect` for authentication handling and brief error responses
+
+
+=== TODO: Improvements
+
+- [ ] Consult api generator for changing between valid hosts +
+
+problem ananlysis: demo3.traccar <> localhost
+
+After changeing the apiClient to invalidHost (see ITest) + 
+you can't go back to valid host and use api (`405 Method Not Allowed`) 
+
 
