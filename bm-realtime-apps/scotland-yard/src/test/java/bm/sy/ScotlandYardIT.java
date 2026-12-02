@@ -171,7 +171,7 @@ public class ScotlandYardIT extends BaseScenarioTest {
     // test regular user Mister X playing in his role
     //    ScotlandYard misterXGame = new ScotlandYard(props);
     //    realTimeContext.setRealtimeUser(misterX);
-    //    api.setBasicAuth(misterX.getEmail(), ScotlandYard.PLAYER_PASSWORD);
+    //    api.setBasicAuth(misterX.getEmail(), misterX.getPassword());
     //    scenarioRunner.init(misterXGame, realTimeContext);
     //    exit at dev time
     //    assertEquals(TraccarRole.REG_USER, misterXGame.getHostRole().orElseThrow());
@@ -183,7 +183,7 @@ public class ScotlandYardIT extends BaseScenarioTest {
     // test regular user Detectives playing in their role
     //    ScotlandYard detectivesGame = new ScotlandYard(props);
     //    realTimeContext.setRealtimeUser(detectives);
-    //    api.setBasicAuth(detectives.getEmail(), ScotlandYard.PLAYER_PASSWORD);
+    //    api.setBasicAuth(detectives.getEmail(), detectives.getPassword());
     //    scenarioRunner.init(detectivesGame, realTimeContext);
     //    assertEquals(TraccarRole.REG_USER, detectivesGame.getHostRole().orElseThrow());
     //    assertEquals("Detectives", detectivesGame.getPlayerRole().orElseThrow());

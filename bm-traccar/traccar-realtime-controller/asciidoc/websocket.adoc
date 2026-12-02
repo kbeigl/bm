@@ -134,7 +134,7 @@ public class TraccarWsClientRoute extends RouteBuilder {
     from("timer:traccarLoginTimer?period=3600000") // every hour
         .routeId("traccarLoginRoute")                              <1>
           ...
-        .setBody(simple("email=" + email + "&password=" + password)) // credentials
+        .setBody(simple("email=" + encode(email) + "&password=" + encode(password)))
         .toD(host + "/api/session") // login
         .process(
             exchange -> {
@@ -142,7 +142,7 @@ public class TraccarWsClientRoute extends RouteBuilder {
 
               // Extract JSESSIONID from the Set-Cookie header
 
-              // set exchange property as parameter for the next ws route
+              // keep the cookie in memory; do not put it in the endpoint URI or logs
 
               // Trigger traccarWebSocketConnectionRoute           <2>
             })
@@ -157,7 +157,7 @@ public class TraccarWsClientRoute extends RouteBuilder {
               
               // set Cookie Header with JSESSIONID for initial handshake
 
-        .toD("vertx-websocket:" + traccarWebSocketUrl + "&handshake.Cookie=${header.Cookie}")
+        .toD("vertx-websocket:" + traccarWebSocketUrl + "&consumeAsClient=true")
         .log("Connected to Traccar WebSocket.")
         .to("direct:traccarWebSocketMessages"); <3>
 
@@ -176,14 +176,18 @@ public class TraccarWsClientRoute extends RouteBuilder {
 
 === Notes
 
-* The dynamic `vertx-websocket` URL is proprietary and involves the `handshake` parameter. +
+* The dynamic `vertx-websocket` endpoint uses the `handshake.Cookie` header option. The cookie
+  is supplied programmatically and is not included in the endpoint URI. +
   The Jetty component (`websocket`) handles cookies different and requires an explicit header setting.
 
 * We are not processing Cookies with +
     `java.net.CookieHandler, CookieManager, CookieStore, CookiePolicy, HttpCookie` etc. +
     In the first `http` route we are simply applying String functions to extract the `JSESSIONID`.
     
-* You are responsible or security using Spring Cloud Config, Kubernetes Secrets, environment variables, 
+* The connection handshake is synchronous and bounded by `traccar.websocket.connect-timeout`
+  (default 5000 ms). Initialization succeeds only after the handshake succeeds; failed
+  initialization clears session state and removes the dynamic route.
+* Never log the session cookie or put it in an endpoint URL. Use Spring Cloud Config, Kubernetes Secrets, environment variables,
   a secrets management solution like Vault or whatever you chose for your software.
  
 
@@ -220,7 +224,7 @@ and hopefully get something like this
 > POST /api/session HTTP/1.1                             <1>
 > Host: localhost:8082
 > 
-< Set-Cookie: JSESSIONID=node0q7h2lu4fsi40101wtkbz590i060.node0; Path=/; HttpOnly  <2>
+< Set-Cookie: JSESSIONID=<redacted>; Path=/; HttpOnly  <2>
 < Server: Jetty(11.0.25)                                 <3>
 < 
 * Connection #1 to host localhost left intact            <4>
@@ -239,7 +243,7 @@ and hopefully get something like this
 Again, adopt your parameters and copy the `JSESSIONID` from the `http POST` above:
 
     wscat -c ws://localhost:8082/api/socket \
-          -H "Cookie: JSESSIONID=node0q7h2lu4fsi40101wtkbz590i060.node0"
+          -H "Cookie: JSESSIONID=<redacted>"
     Connected (press CTRL+C to quit)
     < {"positions":[]}
     < {}

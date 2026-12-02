@@ -20,16 +20,20 @@ import bm.traccar.generated.model.dto.User;
 import bm.traccar.ws.entities.DeviceProcessor;
 import bm.traccar.ws.entities.PositionProcessor;
 import com.fasterxml.jackson.core.JsonParseException;
+import io.vertx.core.http.WebSocketClientOptions;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
+import org.apache.camel.Endpoint;
 import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
-import org.apache.camel.http.base.HttpOperationFailedException;
+import org.apache.camel.component.vertx.websocket.VertxWebsocketEndpoint;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -42,26 +46,59 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class WebSocketRoute extends RouteBuilder {
+  private static final String WEBSOCKET_ROUTE_ID = "traccar-ws-dynamic-route";
+
   private final String host;
   private final SessionManager sessionManager;
+  private final int connectTimeoutMillis;
   protected final ProducerTemplate producer;
+  private Endpoint activeEndpoint;
 
-  /* hardcoded host set from props (?) */
   public WebSocketRoute(
       @Value("${traccar.host}") String host,
       SessionManager sessionManager,
-      ProducerTemplate producer) {
+      ProducerTemplate producer,
+      @Value("${traccar.websocket.connect-timeout:5000}") int connectTimeoutMillis) {
+    if (connectTimeoutMillis < 1) {
+      throw new IllegalArgumentException("traccar.websocket.connect-timeout must be positive");
+    }
     this.host = host;
     this.sessionManager = sessionManager;
     this.producer = producer;
+    this.connectTimeoutMillis = connectTimeoutMillis;
   }
 
-  // create a direct route to login and connect to Traccar WebSocket
-  public void loginWebSocket(User websocketUser) throws Exception {
+  /** Authenticates and installs a WebSocket route after the bounded handshake succeeds. */
+  public synchronized void loginWebSocket(User websocketUser) throws Exception {
+    if (websocketUser == null
+        || websocketUser.getEmail() == null
+        || websocketUser.getPassword() == null) {
+      throw new IllegalArgumentException("WebSocket login requires an email and password");
+    }
+    deriveWsFromUrl(host);
+    stopWebSocket();
     Exchange ex = getContext().getEndpoint("direct:traccarLogin").createExchange();
     ex.getIn().setHeader("email", websocketUser.getEmail());
     ex.getIn().setHeader("password", websocketUser.getPassword());
     producer.send("direct:traccarLogin", ex);
+    if (ex.getException() != null) {
+      throw new IllegalStateException(
+          "Traccar login or WebSocket handshake failed", ex.getException());
+    }
+  }
+
+  /** Removes the dynamic connection and its in-memory session cookie. */
+  public synchronized void stopWebSocket() throws Exception {
+    if (getContext().getRoute(WEBSOCKET_ROUTE_ID) != null) {
+      getContext().getRouteController().stopRoute(WEBSOCKET_ROUTE_ID);
+      getContext().removeRoute(WEBSOCKET_ROUTE_ID);
+    }
+    if (activeEndpoint != null) {
+      activeEndpoint.stop();
+      getContext().removeEndpoint(activeEndpoint);
+      activeEndpoint = null;
+    }
+    sessionManager.setJsessionidCookie(null);
   }
 
   // TODO auto restart/retry/trigger after disconnect: traccar.websocket.refresh
@@ -122,74 +159,112 @@ public class WebSocketRoute extends RouteBuilder {
         .routeId("traccar-login-route")
         .setHeader(Exchange.HTTP_METHOD, constant("POST"))
         .setHeader(Exchange.CONTENT_TYPE, constant("application/x-www-form-urlencoded"))
-        .setBody(simple("email=${header.email}&password=${header.password}"))
+        .setBody(
+            exchange ->
+                "email="
+                    + encodeFormField(exchange.getIn().getHeader("email", String.class))
+                    + "&password="
+                    + encodeFormField(exchange.getIn().getHeader("password", String.class)))
         .toD(host + "/api/session")
         .process(
             // also set websocketUser member ? too many users in hierarchy
             exchange -> {
-              sessionManager.setJsessionidCookie(null);
-              String setCookieHeader = exchange.getIn().getHeader("Set-Cookie", String.class);
-              log.debug("Set-Cookie: " + setCookieHeader);
-
-              if (setCookieHeader != null) {
-                String[] cookies = setCookieHeader.split(";");
-                for (String cookie : cookies) {
-                  if (cookie.trim().startsWith("JSESSIONID=")) {
-                    sessionManager.setJsessionidCookie(
-                        cookie.substring("JSESSIONID=".length()).trim());
-                    break;
-                  }
-                }
+              String jsessionId = extractJsessionId(exchange.getIn().getHeader("Set-Cookie"));
+              if (jsessionId == null) {
+                throw new IllegalStateException(
+                    "Traccar login response did not contain a JSESSIONID cookie");
               }
+              sessionManager.setJsessionidCookie(jsessionId);
 
-              if (sessionManager.getJsessionidCookie() != null) {
-                log.debug("Obtained JSESSIONID: {}", sessionManager.getJsessionidCookie());
-                String wsRouteId = "traccar-ws-dynamic-route";
-                if (getContext().getRouteController().getRouteStatus(wsRouteId) != null) {
-                  getContext().getRouteController().stopRoute(wsRouteId);
-                  getContext().removeRoute(wsRouteId);
-                }
+              String websocketUrl = deriveWsFromUrl(host);
+              String endpointUri = "vertx-websocket:" + websocketUrl + "?consumeAsClient=true";
+              Endpoint endpoint = getContext().getEndpoint(endpointUri);
+              activeEndpoint = endpoint;
+              VertxWebsocketEndpoint websocketEndpoint = (VertxWebsocketEndpoint) endpoint;
+              websocketEndpoint
+                  .getConfiguration()
+                  .setHandshakeHeaders(Map.of("Cookie", "JSESSIONID=" + jsessionId));
+              websocketEndpoint
+                  .getConfiguration()
+                  .setClientOptions(
+                      new WebSocketClientOptions().setConnectTimeout(connectTimeoutMillis));
 
-                String wsUri = deriveWsFromUrl(host, sessionManager.getJsessionidCookie());
-                log.debug("Connecting to Traccar WebSocket at: {}", wsUri);
-
-                getContext()
-                    .addRoutes(
-                        new RouteBuilder() {
-                          @Override
-                          public void configure() {
-                            from("vertx-websocket:" + wsUri)
-                                .routeId(wsRouteId)
-                                .log(
-                                    LoggingLevel.DEBUG,
-                                    "Received Traccar WebSocket update: ${body}")
-                                .to("direct:start-websocket-connection");
-                          }
-                        });
-              } else {
-                log.error("Failed to obtain JSESSIONID from Traccar login response.");
-                // handle login failure, retry or send alert
-              }
+              getContext()
+                  .addRoutes(
+                      new RouteBuilder() {
+                        @Override
+                        public void configure() {
+                          from(endpoint)
+                              .routeId(WEBSOCKET_ROUTE_ID)
+                              .log(LoggingLevel.DEBUG, "Received Traccar WebSocket update: ${body}")
+                              .to("direct:start-websocket-connection");
+                        }
+                      });
             })
-        .onException(HttpOperationFailedException.class)
-        .handled(true)
-        .log("Traccar login failed: ${exception.message}")
         .end();
   }
 
-  /** Construct the WebSocket URL from the base API URL */
-  private String deriveWsFromUrl(String traccarUrl, String jSessionid) throws URISyntaxException {
-    URI httpUri = new URI(traccarUrl);
-    String traccarWsUrl =
-        (httpUri.getScheme().equalsIgnoreCase("https") ? "wss://" : "ws://")
-            + httpUri.getHost()
-            + (httpUri.getPort() > 0 ? ":" + httpUri.getPort() : "")
-            + "/api/socket?consumeAsClient=true"
-            // : ("wss".equals(scheme) ? 443 : 80));
-            + "&handshake.Cookie=JSESSIONID="
-            + jSessionid;
-    log.debug("Derived Traccar WebSocket URL: {}", traccarWsUrl);
-    return traccarWsUrl;
+  /** Construct the WebSocket URL from the base Traccar URL without embedding session data. */
+  static String deriveWsFromUrl(String traccarUrl) throws URISyntaxException {
+    URI httpUri;
+    try {
+      httpUri = new URI(traccarUrl);
+    } catch (URISyntaxException e) {
+      throw new URISyntaxException("traccar.host", "Invalid Traccar base URL");
+    }
+    if (httpUri.getHost() == null
+        || httpUri.getRawUserInfo() != null
+        || httpUri.getQuery() != null
+        || httpUri.getFragment() != null
+        || !("http".equalsIgnoreCase(httpUri.getScheme())
+            || "https".equalsIgnoreCase(httpUri.getScheme()))) {
+      throw new URISyntaxException("traccar.host", "Expected an http(s) Traccar base URL");
+    }
+    URI websocketUri =
+        new URI(
+            "https".equalsIgnoreCase(httpUri.getScheme()) ? "wss" : "ws",
+            null,
+            httpUri.getHost(),
+            httpUri.getPort(),
+            "/api/socket",
+            null,
+            null);
+    return websocketUri.toASCIIString();
+  }
+
+  static String encodeFormField(String value) {
+    return URLEncoder.encode(value, StandardCharsets.UTF_8);
+  }
+
+  static String extractJsessionId(Object setCookieHeader) {
+    if (setCookieHeader instanceof Iterable<?> headers) {
+      for (Object header : headers) {
+        String cookie = extractJsessionIdFromHeader(header);
+        if (cookie != null) return cookie;
+      }
+      return null;
+    }
+    if (setCookieHeader instanceof Object[] headers) {
+      for (Object header : headers) {
+        String cookie = extractJsessionIdFromHeader(header);
+        if (cookie != null) return cookie;
+      }
+      return null;
+    }
+    return extractJsessionIdFromHeader(setCookieHeader);
+  }
+
+  private static String extractJsessionIdFromHeader(Object header) {
+    if (!(header instanceof String value)) return null;
+    for (String attribute : value.split(";")) {
+      String cookie = attribute.trim();
+      int separator = cookie.indexOf('=');
+      if (separator > 0 && "JSESSIONID".equals(cookie.substring(0, separator).trim())) {
+        String sessionId = cookie.substring(separator + 1).trim();
+        return sessionId.isEmpty() ? null : sessionId;
+      }
+    }
+    return null;
   }
 
   /** Helper used by route processor to determine if a payload is "empty". */

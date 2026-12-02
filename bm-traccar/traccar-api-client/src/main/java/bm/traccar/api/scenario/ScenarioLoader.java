@@ -87,8 +87,7 @@ public class ScenarioLoader {
       ScenarioProperties.User u = props.getUser().get(i);
       User createdUser = api.getUsersApi().createUserWithCredentials(u.name, u.password, u.email);
 
-      logger.debug(
-          "Created User.id{}: {}/{}", createdUser.getId(), createdUser.getName(), u.password);
+      logger.debug("Created User.id{}: {}", createdUser.getId(), createdUser.getName());
       switch (i) {
         case 1:
           manager = createdUser;

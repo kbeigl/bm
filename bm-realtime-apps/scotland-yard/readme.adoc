@@ -1,6 +1,10 @@
 
 = project documentation
 
+Scenario setup creates unique temporary accounts with random credentials.
+The host must distribute these credentials securely; player login/join and gameplay
+are still under construction.
+
 start with documentation overview at +
 link:./src/asciidoc/scotland-yard.html[] +
 or +

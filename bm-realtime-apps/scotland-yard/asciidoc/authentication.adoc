@@ -14,8 +14,9 @@ REST BasicAuth (`Api.setBasicAuth`)::
   Switched temporarily with `Api.runAs(user, action)` and restored afterwards.
 
 WebSocket session (`JSESSIONID`)::
-  `WebSocketRoute.loginAndConnect` posts the credentials to `/api/session`
-  and connects the Camel `vertx-websocket` route with the session cookie.
+  `WebSocketRoute.loginWebSocket` posts URL-encoded credentials to `/api/session`
+  and connects the Camel `vertx-websocket` route with the session cookie. The cookie
+  remains in memory and is not logged or embedded in the endpoint URL.
   `RealTimeController.switchAndInitialize` replaces the complete realtime
   session (REST BasicAuth, state and WebSocket) with another user.
 
@@ -49,7 +50,7 @@ sequenceDiagram
     RUN->>CTR: loginAndInitialize(admin)
     CTR->>API: setBasicAuth(admin)
     CTR->>TRC: GET /users, GET /devices (initial entities)
-    CTR->>WSR: loginAndConnect(admin)
+    CTR->>WSR: loginWebSocket(admin)
     WSR->>TRC: POST /api/session (email, password)
     TRC-->>WSR: Set-Cookie: JSESSIONID
     WSR->>TRC: connect ws /api/socket (JSESSIONID)
@@ -72,7 +73,7 @@ sequenceDiagram
     CTR->>WSR: shutdown() - stop ws route, clear state
     CTR->>API: setBasicAuth(gameManager)
     CTR->>TRC: GET /users, GET /devices
-    CTR->>WSR: loginAndConnect(gameManager)
+    CTR->>WSR: loginWebSocket(gameManager)
     WSR->>TRC: POST /api/session - new JSESSIONID - connect ws
     CTR-->>SY: controllerUser = gameManager
     end
@@ -85,7 +86,7 @@ sequenceDiagram
     SY->>CTR: switchAndInitialize(admin)
     CTR->>WSR: shutdown() - stop ws route, clear state
     CTR->>API: setBasicAuth(admin)
-    CTR->>WSR: loginAndConnect(admin) - new JSESSIONID
+    CTR->>WSR: loginWebSocket(admin) - new JSESSIONID
     SY->>GS: cleanup() as admin
     GS->>TRC: DELETE /devices (pawns), unregister trackers
     GS->>TRC: DELETE /users (detectives, misterX, sy-game-manager)
@@ -102,4 +103,7 @@ sequenceDiagram
 The host session *must* be restored before `GameSetup.cleanup()`:
 the game manager cannot delete itself, and a stale session of a deleted user
 would break every scenario that is started afterwards in the same context
-(see `ScotlandYard.restoreHostSession()`).
+(see `ScotlandYard.restoreHostSession()`). Each setup creates accounts with unique
+names/emails and random per-account passwords. The host can obtain those credentials
+from the in-memory user objects returned by `ScotlandYard.getCreatedUsers()` and must
+share them only through a secure channel; the scenario does not log the passwords.

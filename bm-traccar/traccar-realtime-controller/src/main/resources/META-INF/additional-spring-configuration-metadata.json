@@ -50,8 +50,9 @@
     "description": "A description for 'traccar.admin.email'"
   },
   {
-    "name": "traccar.websocket.url",
-    "type": "java.lang.String",
-    "description": "A description for 'traccar.websocket.url'"
+    "name": "traccar.websocket.connect-timeout",
+    "type": "java.lang.Integer",
+    "defaultValue": 5000,
+    "description": "Maximum time in milliseconds to establish the Traccar WebSocket connection"
   }
 ]}

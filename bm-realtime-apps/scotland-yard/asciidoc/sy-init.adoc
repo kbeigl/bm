@@ -379,6 +379,32 @@ The `GameRegistry` addresses this by acting as the *registration desk* during in
 
 The scenario then awaits check-in with `game.awaitRegistrations()` (or automatically at the start of `runScenario()`):
 
+
+While `GameSetup` registers users and devices via the REST API, 
+it only creates records in the database. +
+It cannot guarantee that:
+
+* Physical or simulated GPS trackers are turned on and actively transmitting.
+* Telemetry messages are being received over the Traccar WebSocket by the `RealTimeController`.
+* Participants are located at valid, designated starting station.
+
+The `GameRegistry` addresses this by acting as the *registration desk* during initialization:
+
+[source,java]
+----
+    // the host opens the registry for incoming start stations:
+    if (hostRole == TraccarRole.ADMIN || hostRole == TraccarRole.MANAGER) {
+      gameRegistry = new GameRegistry(
+          realtimeContext,
+          gameSetup.getGameBoard(),
+          gameSetup.getMisterXpawn(),
+          gameSetup.getDetectivePawns());
+      gameRegistry.openRegistry();
+    }
+----
+
+The scenario then awaits check-in with `game.awaitRegistrations()` (or automatically at the start of `runScenario()`):
+
 [source,java]
 ----
     // wait until all pawns report (or timeout):
@@ -410,6 +436,15 @@ the registry enforces *domain-specific validation rules* on the initial position
   For detectives, reported coordinates must match a valid, unoccupied start station +
   on the `GameBoard` within a tolerance radius (default 50 meters). +
   Two detectives cannot claim the same station.
+
+* *Asymmetric role rules (Life Signs)*: +
+  _Mister X_ does not disclose his start station publicly. +
+  He only needs to submit a *life sign* confirming his device is transmitting. +
+  Typically, he sends coordinates outside the `GameBoard` to keep his location hidden.
+
+* *Status inspection*: +
+  The registry exposes query methods such as `allRegistered()`, `missingPawns()`, +
+  and `getStartStation(pawn)`, making it straightforward for hosts to monitor check-in progress.
 
 * *Asymmetric role rules (Life Signs)*: +
   _Mister X_ does not disclose his start station publicly. +

@@ -23,11 +23,14 @@ import bm.traccar.generated.model.dto.Device;
 import bm.traccar.generated.model.dto.Permission;
 import bm.traccar.generated.model.dto.User;
 import bm.traccar.rtapp.RealTimeContext;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,7 +39,7 @@ public class GameSetup {
 
   private static final Logger logger = LoggerFactory.getLogger(GameSetup.class);
 
-  public static final String PLAYER_PASSWORD = "scotland-yard";
+  private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
   public static final String PREFIX = "sy-";
   public static final String MISTER_X = "misterX";
@@ -49,6 +52,7 @@ public class GameSetup {
 
   private final User host;
   private final int nrOfDetectives;
+  private final String gameId = UUID.randomUUID().toString();
   private User gameManager; // Game Master
   private User misterX;
   private User detectives;
@@ -82,10 +86,10 @@ public class GameSetup {
 
     logger.info("Create game manager as {}", api.getAuthentication());
 
-    String name = PREFIX + MANAGER;
+    String name = PREFIX + MANAGER + "-" + gameId;
     gameManager =
         userApi.createManagerWithCredentials(
-            name, PLAYER_PASSWORD, name + "@example.com", 2, pawns);
+            name, generatePassword(), name + "@example.com", 2, pawns);
     createdUsers.add(gameManager);
     // what if the manager already exists? -> Exception: User with this email already exists
     logger.info("created game manager {} (id={})", gameManager.getName(), gameManager.getId());
@@ -157,19 +161,20 @@ public class GameSetup {
     logger.info("creating players and pawns ...");
 
     // Mister X with one pawn
-    String xName = PREFIX + MISTER_X;
-    misterX = userApi.createUserWithCredentials(xName, PLAYER_PASSWORD, xName + "@example.com");
+    String xName = PREFIX + MISTER_X + "-" + gameId;
+    misterX = userApi.createUserWithCredentials(xName, generatePassword(), xName + "@example.com");
     createdUsers.add(misterX);
     logger.info("created player {} (id={})", misterX.getName(), misterX.getId());
     misterXpawn = createPawn(misterX, xName);
 
     // the detectives player with one pawn for each detective
-    String dName = PREFIX + DETECTIVES;
-    detectives = userApi.createUserWithCredentials(dName, PLAYER_PASSWORD, dName + "@example.com");
+    String dName = PREFIX + DETECTIVES + "-" + gameId;
+    detectives =
+        userApi.createUserWithCredentials(dName, generatePassword(), dName + "@example.com");
     createdUsers.add(detectives);
     logger.info("created player {} (id={})", detectives.getName(), detectives.getId());
     for (int i = 1; i <= nrOfDetectives; i++) {
-      detectivePawns.add(createPawn(detectives, PREFIX + "detective-" + i));
+      detectivePawns.add(createPawn(detectives, PREFIX + "detective-" + i + "-" + gameId));
     }
 
     logger.info(
@@ -237,6 +242,12 @@ public class GameSetup {
     misterX = null;
     detectives = null;
     gameManager = null;
+  }
+
+  static String generatePassword() {
+    byte[] password = new byte[24];
+    SECURE_RANDOM.nextBytes(password);
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(password);
   }
 
   public static String determineGameRole(User user, List<Device> pawns) {
