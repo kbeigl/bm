@@ -12,6 +12,8 @@ on:
 jobs:
   build:
     uses: ./.github/workflows/build.yml
+    with:
+      generate-docs: true
 
   release:
     needs: build
@@ -26,6 +28,17 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: build-artifacts
+
+      - name: Download HTML documentation
+        uses: actions/download-artifact@v4
+        with:
+          name: html-documentation
+          path: bm-docs/target/generated-docs/
+
+      - name: Archive HTML documentation
+        run: |
+          test -f bm-docs/target/generated-docs/bm.html
+          tar -czf "bm-docs-${GITHUB_REF_NAME}.tar.gz" -C bm-docs/target/generated-docs .
 
       - name: Find JAR files
         id: find_jars
@@ -61,3 +74,4 @@ jobs:
             ${{ steps.find_jars.outputs.realtime_client }}
             ${{ steps.find_jars.outputs.realtime_client_original }}
             ${{ steps.find_jars.outputs.gpx_player }}
+            bm-docs-${{ github.ref_name }}.tar.gz

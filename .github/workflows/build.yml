@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_call:
+    inputs:
+      generate-docs:
+        description: Generate HTML documentation for release assets
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -21,14 +26,14 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Build with Maven (excluding integration tests and doc generation)
+      - name: Build with Maven (excluding integration tests)
         run: |
           ./mvnw -B -ntp install \
             --file pom.xml \
             -Dintegration.tests.skip=true \
             -Ddocker.skip.tests=true \
             -Dopenapi.skip=false \
-            -Dasciidoc.process.skip=true
+            -Dasciidoc.process.skip=${{ !inputs.generate-docs }}
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -40,3 +45,11 @@ jobs:
             bm-traccar/traccar-realtime-service/target/*.jar
             bm-tracker/gpx-osmand-player/target/*.jar
           if-no-files-found: ignore
+
+      - name: Upload HTML documentation
+        if: ${{ inputs.generate-docs }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-documentation
+          path: bm-docs/target/generated-docs/
+          if-no-files-found: error
