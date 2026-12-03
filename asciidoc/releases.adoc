@@ -1,6 +1,25 @@
 
 For versions before 1.2 check the xref:releases-1.1.adoc[version < 1.2  history] 
 
+	[INFO] == blue marble simulations                === 1.2.0-rc2
+	[INFO] -- blue marble BOM                        --- 1.2.0-rc2
+	[INFO] ---- GPS Trackers                         --- 1.2.0-rc2
+	[INFO] ...... gps-osmand-tracker                   v 1.2.0-rc2
+	[INFO] ...... gps-osmand-player                    v 1.2.0-rc2
+	[INFO] ...... gpx-osmand-player                    v 1.2.0-rc2
+	[INFO] ---- Traccar 6.14.2 Clients               --- 1.2.0-rc2
+	[INFO] ...... traccar-openapitools-client   v 6.14.2 .........
+	[INFO] ...... traccar-api-client            v 6.14.2-1.2.0-rc2
+	[INFO] ...... traccar-realtime-controller   v 6.14.2-1.2.0-rc2
+	[INFO] ...... traccar-realtime-service      v 6.14.2-1.2.0-rc2
+	[INFO] ---- Realtime Applications                --- 1.2.0-rc2
+	[INFO] ...... scotland-yard                        v 1.2.0-rc2
+	[INFO] -- blue marble docs aggregator            --- 1.2.0-rc2
+	[INFO] Total time:  03:44 min
+	                    with failsafe and doc generation
+	       
+	postponed 1.2.0 release
+
 	[INFO] == blue marble simulations                === 1.2.0-RC 
 	[INFO] -- blue marble BOM                        --- 1.2.0-RC 
 	[INFO] ---- GPS Trackers                         --- 1.2.0-RC 

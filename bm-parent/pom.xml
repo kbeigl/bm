@@ -24,7 +24,7 @@
     <parent>
         <groupId>bm</groupId>
         <artifactId>bm</artifactId>
-        <version>1.2.0</version>
+        <version>1.2.0-rc2</version>
     </parent>
 
     <artifactId>bm-parent</artifactId>
@@ -41,7 +41,7 @@
 
     <properties>
         <!-- simplify build on github and user clones-->
-        <openapi.skip>true</openapi.skip>
+        <openapi.skip>false</openapi.skip>
         <!-- dev mode: mvn docker:run with JUnit for ITs -->
         <integration.tests.skip>false</integration.tests.skip>
         <!-- dev mode: save time on bm-docs project -->

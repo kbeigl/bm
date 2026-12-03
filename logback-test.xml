@@ -19,7 +19,7 @@
   <!-- logger name="bm.traccar" level="WARN"/ -->
   logger name="bm" level="WARN"/ >
 
-  <root level="INFO">
+  <root level="WARN">
     <appender-ref ref="CONSOLE"/>
   </root>
 

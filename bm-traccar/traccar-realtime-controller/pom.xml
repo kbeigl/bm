@@ -25,13 +25,13 @@
     <parent>
         <groupId>bm</groupId>
         <artifactId>bm-traccar</artifactId>
-        <version>1.2.0</version>
+        <version>1.2.0-rc2</version>
     </parent>
 
     <artifactId>traccar-realtime-controller</artifactId>
     <version>${traccar.version}-${project.parent.version}</version>
 
-    <name>...... traccar-realtime-controller</name>
+    <name>...... traccar-realtime-controller   v</name>
     <description>traccar-realtime-controller</description>
 
     <dependencies>
