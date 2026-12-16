@@ -15,7 +15,7 @@ either real or simulated, and can be observed live via the RealTime WebSocket.
 .Trimodal Map of London with 199 stations for the Scotland Yard Game.
 image::scotland-yard.jpg[Scotland Yard board, width={scotland-yard-image-width}, link=diagrams/scotland-yard.jpg, window=_blank]
 
-The board game Scotland Yard is a great template and guideline to a Real Time Scenario! +
+The board game Scotland Yard is a great template and guideline for a Real Time Scenario! +
 The Game Board was derived from a real map of London, 
 interpolated with the pixel coordinates of the original board game and provided as a GeoJSON file.
 And a Game Board is a good example of a bounding area for a Traccar Realtime Scenario.

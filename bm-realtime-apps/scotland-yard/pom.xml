@@ -29,7 +29,7 @@
     </parent>
 
 	<artifactId>scotland-yard</artifactId>
-    <name>...... scotland-yard                   ......</name>
+    <name>...... scotland-yard                        v</name>
     <description>Scotland Yard - a Realtime Scenario on top of the traccar-realtime-service</description>
 
     <dependencies>

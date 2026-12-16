@@ -167,8 +167,7 @@ public class WebSocketRoute extends RouteBuilder {
                     + encodeFormField(exchange.getIn().getHeader("password", String.class)))
         .toD(host + "/api/session")
         .process(
-            // set websocketUser member ?
-            // can deviate from controllerUser if switchAndInitialize() is used
+            // also set websocketUser member ? too many users in hierarchy
             exchange -> {
               String jsessionId = extractJsessionId(exchange.getIn().getHeader("Set-Cookie"));
               if (jsessionId == null) {

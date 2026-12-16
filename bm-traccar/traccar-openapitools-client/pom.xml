@@ -31,7 +31,7 @@
     <artifactId>traccar-openapitools-client</artifactId>
     <version>${traccar.version}</version>
 
-    <name>...... traccar-openapitools-client  ..</name>
+    <name>...... traccar-openapitools-client   v</name>
     <description>remote control on your traccar server</description>
 
     <properties>

@@ -69,11 +69,8 @@ public abstract class BaseScenarioTest extends BaseRealTimeAppTest {
   public void setup() throws Exception {
     super.setup();
 
-    logger.info("initial test-admin user: {}.{}", admin.getName(), admin.getId());
-    logger.info(
-        "RealTimeUser: {}.{}",
-        realTimeContext.getRealtimeUser().getName(),
-        realTimeContext.getRealtimeUser().getId());
+    logger.info("initial test-admin user: {}", admin);
+    logger.info("RealTimeUser: {}", realTimeContext.getRealtimeUser());
 
     // is this clean? should be set implicitly with successful login
     // setup scenario-specific context

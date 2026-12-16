@@ -310,12 +310,12 @@ Although we are setting the basic auth for REST and WebSocket with the same cred
 it is important to remember that REST authentication is stateless! +
 Therefore the basic auth can change in any method call and does not affect the WebSocket connection. +
 You _can_ use REST as a regular user, while the WebSocket is connected with a `manager` user. +
-Consider carefully, if that is what you want to do. 
+Consider carefully, if you want to do that.
 
 
 ==== Switch User
 
-A running realtime session is always bound to _exactly one_ `controllerUser`,
+A running realtime session is always bound to exactly _one_ `controllerUser`,
 since the server only exposes the entities this user is permitted to see.
 To observe the server with different credentials -- e.g. a `manager` 
 with a restricted set of devices -- the Controller can _switch_ the session user:

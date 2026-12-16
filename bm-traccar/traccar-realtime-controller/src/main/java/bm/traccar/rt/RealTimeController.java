@@ -75,7 +75,7 @@ public class RealTimeController { // actually more of an authorized Observer !
     try {
       api.setBasicAuth(requestedUser.getEmail(), requestedUser.getPassword());
       User authenticatedUser = api.getSessionApi().getSessionUser();
-      // memorize password internally
+      // Traccar never returns the password
       authenticatedUser.setPassword(requestedUser.getPassword());
       // now the controllerUser can be used for all internal API calls and WebSocket login
       loadInitialServerEntities(authenticatedUser);
