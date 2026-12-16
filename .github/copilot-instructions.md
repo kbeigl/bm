@@ -7,6 +7,7 @@ Root modules: `bm-parent` (dependency/plugin management, Camel & Spring Boot ver
 
 ## Build and test
 - Always use the Maven wrapper from the repo root: `./mvnw`.
+- before building look for version suffixes (-RC, -alpha etc.) and adopt the build script accordingly
 - CI build (mirror it locally):
   `./mvnw -B -ntp install -Dintegration.tests.skip=true -Ddocker.skip.tests=true -Dopenapi.skip=false -Dasciidoc.process.skip=true`
 - Integration and Docker tests need a Traccar server; always check if the server is running on localhost:80 and test accordingly.
