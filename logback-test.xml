@@ -17,7 +17,7 @@
 	<logger name="org.hibernate" level="WARN" />
 
 	<!-- logger name="bm.traccar" level="WARN"/ -->
-	<logger name="bm" level="INFO" />
+	<logger name="bm" level="WARN" />
 	<root level="INFO">
 		<appender-ref ref="CONSOLE" />
 	</root>
