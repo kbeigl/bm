@@ -31,7 +31,7 @@
     <artifactId>traccar-realtime-controller</artifactId>
     <version>${traccar.version}-${project.parent.version}</version>
 
-    <name>...... traccar-realtime-controller   v</name>
+    <name>...... traccar-realtime-controller  ..</name>
     <description>traccar-realtime-controller</description>
 
     <dependencies>

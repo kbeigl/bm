@@ -29,7 +29,7 @@
     </parent>
 
     <artifactId>gps-osmand-player</artifactId>
-    <name>...... gps-osmand-player                    v</name>
+    <name>...... gps-osmand-player               ......</name>
     <description>gps-osmand-player library (standalone app: gpx-osmand-player)</description>
 
     <dependencies>

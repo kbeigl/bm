@@ -43,49 +43,9 @@
         <kroki.mermaid.version>0.27.0</kroki.mermaid.version>
     </properties>
 
-    <dependencies>
-    <!-- only software artifacts, not branches -->
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>gps-osmand-tracker</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>gps-osmand-player</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>gpx-osmand-player</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>traccar-openapitools-client</artifactId>
-            <version>${traccar.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>traccar-api-client</artifactId>
-            <version>${traccar.version}-${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>traccar-realtime-controller</artifactId>
-            <version>${traccar.version}-${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>traccar-realtime-service</artifactId>
-            <version>${traccar.version}-${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>bm</groupId>
-            <artifactId>scotland-yard</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-    </dependencies>
+    <!-- No dependencies on sibling artifacts: documentation is gathered
+         directly from the sibling source folders (see copy-reactor-asciidoc-sources),
+         so bm-docs can be built right after bm-parent in the reactor. -->
 
     <build>
         <plugins>

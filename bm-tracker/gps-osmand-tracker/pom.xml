@@ -29,7 +29,7 @@
     </parent>
 
     <artifactId>gps-osmand-tracker</artifactId>
-    <name>...... gps-osmand-tracker                   v</name>
+    <name>...... gps-osmand-tracker              ......</name>
     <description>gps-osmand-tracker</description>
 
     <dependencies>

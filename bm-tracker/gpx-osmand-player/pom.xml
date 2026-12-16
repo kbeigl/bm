@@ -29,7 +29,7 @@
     </parent>
 
     <artifactId>gpx-osmand-player</artifactId>
-    <name>...... gpx-osmand-player                    v</name>
+    <name>...... gpx-osmand-player               ......</name>
     <description>standalone gpx-player Spring Boot application with Hawtio console</description>
 
     <dependencies>

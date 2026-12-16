@@ -52,12 +52,11 @@ public class ScotlandYardInstancesIT extends BaseScenarioTest {
     runScenario(game);
     // cleanup users and pawns
     shutdownScenario(game);
-    
   }
-  
+
   // simulate multiple SY instances in parallel with different users and pawns
   // start SY with admin > manager > setup users > await registrations
-  // start SY with mrx > setup users > register 
-  // start SY with detectives > setup users > register 
+  // start SY with mrx > setup users > register
+  // start SY with detectives > setup users > register
 
 }

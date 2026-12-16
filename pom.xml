@@ -98,10 +98,10 @@
 
     <modules>
         <module>bm-parent</module>
+        <module>bm-docs</module>
         <module>bm-tracker</module>
         <module>bm-traccar</module>
         <module>bm-realtime-apps</module>
-        <module>bm-docs</module>
     </modules>
 
     <build>
